@@ -15,7 +15,8 @@ namespace MarbleOrchestra.Grid
     ///   switch SubLevels (MarbleController.PressPreviousSubLevel /
     ///   PressNextSubLevel). The skip buttons only exist in levels with
     ///   several SubLevels and are dimmed while there is nowhere to go.
-    /// - Top center: a status text field - how to proceed while planning,
+    /// - Top center (below a notch, see GameViewLayout.SafeTopRef): a status
+    ///   text field - how to proceed while planning,
     ///   and the winning message (see 0070) once every SubLevel has a valid
     ///   track (MarbleController.IsLevelComplete), with a short pop-in.
     /// Builds its own Canvas at runtime, matching this project's pattern of
@@ -102,8 +103,8 @@ namespace MarbleOrchestra.Grid
 
         private void UpdateLayout()
         {
-            controlsRect.anchoredPosition = new Vector2(0f, GameViewLayout.ControlsBottomMargin);
-            statusRect.anchoredPosition = new Vector2(0f, -GameViewLayout.StatusTopMargin);
+            controlsRect.anchoredPosition = new Vector2(0f, GameViewLayout.ControlsBottomY);
+            statusRect.anchoredPosition = new Vector2(0f, -GameViewLayout.StatusTopY);
             statusRect.sizeDelta = new Vector2(GameViewLayout.StatusWidthRef, GameViewLayout.StatusHeight);
         }
 
@@ -114,7 +115,7 @@ namespace MarbleOrchestra.Grid
             Color color = playing ? playingColor : usable ? readyColor : notReadyColor;
 
             playButton.Icon.sprite = playing ? UISprites.Pause : UISprites.Play;
-            playButton.Icon.rectTransform.anchoredPosition = new Vector2(playing ? 0f : 6f, 0f); // the triangle's weight sits left of its box center
+            playButton.Icon.rectTransform.anchoredPosition = new Vector2(playing ? 0f : 9f, 0f); // the triangle's weight sits left of its box center
             playButton.Icon.color = color;
             playButton.Ring.color = color;
             playButton.Button.interactable = usable;
@@ -227,7 +228,7 @@ namespace MarbleOrchestra.Grid
             captionGO.transform.SetParent(controlsRect, false);
             caption = captionGO.AddComponent<Text>();
             caption.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            caption.fontSize = 28;
+            caption.fontSize = 42;
             caption.alignment = TextAnchor.MiddleCenter;
             caption.horizontalOverflow = HorizontalWrapMode.Overflow;
             caption.raycastTarget = false;
@@ -236,7 +237,7 @@ namespace MarbleOrchestra.Grid
             captionRect.anchorMin = captionRect.anchorMax = new Vector2(0.5f, 0f);
             captionRect.pivot = new Vector2(0.5f, 0f);
             captionRect.anchoredPosition = Vector2.zero;
-            captionRect.sizeDelta = new Vector2(400f, GameViewLayout.CaptionHeight);
+            captionRect.sizeDelta = new Vector2(600f, GameViewLayout.CaptionHeight);
         }
 
         private RoundButton CreateRoundButton(Transform parent, string name, float diameter, Vector2 center, float iconFraction, UnityEngine.Events.UnityAction onClick)

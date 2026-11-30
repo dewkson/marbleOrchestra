@@ -462,7 +462,8 @@ namespace MarbleOrchestra.Grid
         /// which only refits automatically when IsPlaying flips).
         /// The gate is the ACTIVE SubLevel's own track, not CanPlay - an
         /// earlier SubLevel's valid track would otherwise let the player
-        /// skip ahead without ever solving this one.
+        /// skip ahead without ever solving this one. A SubLevel reached
+        /// before needs no gate at all (see CanAdvanceSubLevel).
         public bool TryAdvanceSubLevel()
         {
             if (!CanAdvanceSubLevel)
@@ -504,7 +505,11 @@ namespace MarbleOrchestra.Grid
             else ClearMarbles();
         }
 
-        public bool CanAdvanceSubLevel => grid.HasNextSubLevel && HasCompletedTrackInActiveSubLevel();
+        /// A SubLevel reached before stays reachable for good - even if the
+        /// active one's track got broken while reworking it. Only a not yet
+        /// reached SubLevel needs the active one's track first.
+        public bool CanAdvanceSubLevel => grid.HasNextSubLevel
+            && (grid.ActiveSubLevelIndex + 1 <= grid.HighestReachedSubLevelIndex || HasCompletedTrackInActiveSubLevel());
         public bool CanGoToPreviousSubLevel => grid.HasPreviousSubLevel;
 
         private bool HasCompletedTrackInActiveSubLevel()

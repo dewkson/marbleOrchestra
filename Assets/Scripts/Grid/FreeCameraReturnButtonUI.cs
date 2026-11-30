@@ -60,7 +60,7 @@ namespace MarbleOrchestra.Grid
         private void Update()
         {
             GameViewLayout.ApplyTo(canvasScaler);
-            trackPanelRect.anchoredPosition = new Vector2(-M, GameViewLayout.ControlsBottomMargin);
+            trackPanelRect.anchoredPosition = new Vector2(-M, GameViewLayout.ControlsBottomY);
 
             bool tracksVisible = IsTrackPanelVisible(cameraModeTransition, marbleController);
             if (trackPanelGO.activeSelf != tracksVisible) trackPanelGO.SetActive(tracksVisible);
@@ -89,8 +89,7 @@ namespace MarbleOrchestra.Grid
             if (levelTitleText.text != title) levelTitleText.text = title;
             if (levelTitleText.fontSize != levelTitleFontSize) levelTitleText.fontSize = levelTitleFontSize;
 
-            float top = GameViewLayout.StatusTopMargin + GameViewLayout.StatusHeight + GameViewLayout.LevelTitleGap;
-            levelTitleRect.anchoredPosition = new Vector2(0f, -top);
+            levelTitleRect.anchoredPosition = new Vector2(0f, -GameViewLayout.LevelTitleTopY);
             levelTitleRect.sizeDelta = new Vector2(levelTitleText.preferredWidth + 2f * M, GameViewLayout.LevelTitleHeight);
         }
 

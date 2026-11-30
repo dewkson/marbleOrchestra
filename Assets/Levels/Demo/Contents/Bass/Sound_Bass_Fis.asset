@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MarbleOrchestra.Grid.SoundTriggerContent
   contentId: Demo_Bass_Fis
   label: Fis
-  icon: {fileID: 21300000, guid: 536622580b25ab347b092083f57d9294, type: 3}
+  icon: {fileID: 21300000, guid: 01830fb87ce34dbc9765bf3df93690ed, type: 3}
   fallHeight: 0.3
   instrument: 0
   clip: {fileID: 8300000, guid: 6a77cb243d9450c4b8d35fb7dcd88614, type: 3}
