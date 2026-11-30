@@ -212,15 +212,11 @@ namespace MarbleOrchestra.Grid
         private void Awake()
         {
             cam = GetComponent<Camera>();
-            GameViewLayout.ApplyTo(cam); // main view only fills part of the screen (see 0060)
+            GameViewLayout.ApplyTo(cam); // full screen, the UI floats on top (see GameViewLayout)
             if (GetComponent<GameViewLayoutSwitcher>() == null) gameObject.AddComponent<GameViewLayoutSwitcher>();
             if (marbleController == null) marbleController = FindAnyObjectByType<MarbleController>();
             if (terrain == null) terrain = FindAnyObjectByType<TrackBlockSpawner>();
             if (cameraFitter == null) cameraFitter = GetComponent<CameraFitter>();
-
-            // Top-down minimap overlay (see 0058) - self-building, so the scene needs no setup.
-            if (FindAnyObjectByType<MinimapCamera>() == null)
-                new GameObject("Minimap").AddComponent<MinimapCamera>();
         }
 
         private void Update()
@@ -421,7 +417,7 @@ namespace MarbleOrchestra.Grid
             if (Mouse.current.leftButton.wasPressedThisFrame)
             {
                 mousePressScreenPos = Mouse.current.position.ReadValue();
-                if (!GameViewLayout.IsInMainView(mousePressScreenPos)) return; // presses in the side column belong to its buttons
+                if (!GameViewLayout.IsInMainView(mousePressScreenPos)) return; // presses on the overlay UI belong to its buttons
                 mousePressed = true;
                 mouseDragging = false;
                 return;

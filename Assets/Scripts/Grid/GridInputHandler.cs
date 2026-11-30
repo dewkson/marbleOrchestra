@@ -355,6 +355,7 @@ namespace MarbleOrchestra.Grid
         private PathPipe RaycastPipe()
         {
             Vector2 screenPos = Pointer.current.position.ReadValue();
+            if (GameViewLayout.IsOverUI(screenPos)) return null; // the overlay buttons sit on top of the full-screen view
             Ray ray = targetCamera.ScreenPointToRay(screenPos);
 
             return Physics.Raycast(ray, out RaycastHit hit) ? hit.collider.GetComponent<PathPipe>() : null;

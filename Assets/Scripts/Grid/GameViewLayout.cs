@@ -1,34 +1,56 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace MarbleOrchestra.Grid
 {
     public enum ViewLayoutMode
     {
-        /// Landscape: MainCamera left, side column (buttons + minimap) right.
+        /// Landscape reference resolution (1920 x 1080).
         Desktop,
-        /// Portrait: MainCamera top, side strip (buttons + minimap) bottom.
+        /// Portrait reference resolution (1080 x 1920).
         Mobile,
     }
 
     /// <summary>
-    /// Shared screen layout (see 0060). The Game view is split in two:
-    /// the MainCamera (2D planning / 3D play view) and a "side region" that
-    /// only holds buttons and the minimap. Desktop puts the side region in
-    /// a right column (a quarter of the width), Mobile in a bottom strip
-    /// (40% of the height). All UI canvases scale with match-width against
+    /// Shared screen layout. The MainCamera (2D planning / 3D play view)
+    /// fills the whole screen; the UI floats on top of it as an overlay:
+    /// a status text field at the top center and music-player style
+    /// controls (Zurück / Play-Pause / Weiter) at the bottom center
+    /// (see PlaybackHintUI). All UI canvases scale with match-width against
     /// <see cref="ReferenceWidth"/> x <see cref="ReferenceHeight"/>, so the
     /// numbers below are canvas reference pixels, not real pixels.
-    /// The mode is persisted and can be switched at runtime (see
+    /// The mode only picks the reference resolution (landscape vs.
+    /// portrait); it is persisted and can be switched at runtime (see
     /// GameViewLayoutSwitcher); listeners re-layout on <see cref="Changed"/>.
     /// </summary>
     public static class GameViewLayout
     {
         private const string PrefKey = "GameViewLayoutMode";
 
-        public const float DesktopMainViewFraction = 3f / 4f;  // of the width
-        public const float MobileMainViewFraction = 0.6f;      // of the height
-        public const float SideMargin = 40f; // reference pixels, inside the side region
+        /// General distance of the overlay UI from the screen edges.
+        public const float EdgeMargin = 40f;
+
+        // Top: status text field, the SubLevel name below it.
+        public const float StatusTopMargin = 30f;
+        public const float StatusHeight = 80f;
+        public const float StatusMaxWidth = 1100f;
+        public const float LevelTitleGap = 12f;
+        public const float LevelTitleHeight = 56f;
+
+        // Bottom: player controls, caption under the play button.
+        public const float ControlsBottomMargin = 40f;
+        public const float PlayButtonDiameter = 130f;
+        public const float SkipButtonDiameter = 90f;
+        public const float SkipButtonGap = 50f; // between the play button and a skip button
+        public const float CaptionHeight = 36f;
+        public const float CaptionGap = 6f;
+
+        /// Space at the top / bottom of the screen covered by the overlay
+        /// UI - CameraFitter keeps the planning grid clear of it.
+        public const float TopReservedRef = StatusTopMargin + StatusHeight + LevelTitleGap + LevelTitleHeight;
+        public const float BottomReservedRef = ControlsBottomMargin + CaptionHeight + CaptionGap + PlayButtonDiameter + 20f;
 
         private static ViewLayoutMode? mode;
 
@@ -62,69 +84,41 @@ namespace MarbleOrchestra.Grid
         public static float ReferenceWidth => IsMobile ? 1080f : 1920f;
         public static float ReferenceHeight => IsMobile ? 1920f : 1080f;
 
-        /// Width of one button / minimap column inside the side region.
-        public static float ColumnWidthRef => IsMobile
-            ? ReferenceWidth / 2f - 1.5f * SideMargin   // two columns side by side
-            : ReferenceWidth * (1f - DesktopMainViewFraction) - 2f * SideMargin;
-
-        /// Distance (reference pixels) from the top of the screen to the top
-        /// of the side region: 0 on Desktop, below the main view on Mobile.
-        public static float SideTopRef => IsMobile ? MobileMainViewFraction * Screen.height / CanvasScale : 0f;
-
-        public const float PlayButtonHeight = 170f;
-        private const float GapBelowPlayButton = SideMargin; // same as above the button
-
-        /// "Zurück"/"Weiter" SubLevel buttons: Desktop as tall as the play
-        /// button; Mobile twice a normal button, so the bottom strip keeps
-        /// room for the minimap.
-        public static float SubLevelNavRowHeight => IsMobile ? 112f : PlayButtonHeight;
-        public const int SubLevelNavFontSize = 36; // same as the play button's label
-
-        /// Desktop, play mode: the track-switch panel below the minimap (see
-        /// FreeCameraReturnButtonUI.TrackPanelHeightRef), incl. the gap
-        /// above it - reserved so a tall minimap never covers it.
-        public const float CameraButtonsBlockRef = 24f + 122f;
+        /// Screen pixels per canvas reference pixel (CanvasScaler match-width).
+        public static float CanvasScale => Screen.width / ReferenceWidth;
 
         /// Canvas height in reference pixels (match-width scaling).
         public static float ScreenHeightRef => Screen.height / CanvasScale;
 
-        /// Desktop, play mode: the SubLevel buttons sit right above the
-        /// play button. Distance from the screen top to their row.
-        public static float DesktopPlaySubLevelNavTopRef => ScreenHeightRef - SideMargin - PlayButtonHeight - SideMargin - SubLevelNavRowHeight;
+        /// Width of the status text field at the top.
+        public static float StatusWidthRef => Mathf.Min(StatusMaxWidth, ReferenceWidth - 2f * EdgeMargin);
 
-        /// Set by FreeCameraReturnButtonUI while the level has several
-        /// SubLevels: on Mobile the SubLevel buttons get their own
-        /// full-width row right below the play button, pushing the minimap
-        /// and the other buttons down. Reserved for the whole level (not
-        /// just while planning) so the minimap doesn't jump on Play.
-        public static bool HasSubLevelNavRow { get; set; }
+        private static readonly List<RaycastResult> uiHits = new List<RaycastResult>();
+        private static PointerEventData uiPointerData;
+        private static EventSystem uiPointerEventSystem;
 
-        /// Mobile: distance from the screen top to the SubLevel button row.
-        public static float SubLevelNavTopRef => SideTopRef + SideMargin + PlayButtonHeight + GapBelowPlayButton;
+        /// True if the screen position hits any raycast-target UI element
+        /// (buttons etc.) - such presses belong to the UI, not to the grid
+        /// or the camera underneath.
+        public static bool IsOverUI(Vector2 screenPos)
+        {
+            EventSystem eventSystem = EventSystem.current;
+            if (eventSystem == null) return false;
 
-        /// Mobile (see 0060): the play button spans the full width at the top
-        /// of the side strip; minimap and buttons start below it (and below
-        /// the SubLevel row, if any). This is the distance from the screen
-        /// top to that content (Desktop: 0, unused).
-        public static float SideContentTopRef => IsMobile
-            ? SubLevelNavTopRef + (HasSubLevelNavRow ? SubLevelNavRowHeight + SideMargin : 0f)
-            : 0f;
+            if (uiPointerData == null || uiPointerEventSystem != eventSystem)
+            {
+                uiPointerData = new PointerEventData(eventSystem);
+                uiPointerEventSystem = eventSystem;
+            }
+            uiPointerData.position = screenPos;
+            uiHits.Clear();
+            eventSystem.RaycastAll(uiPointerData, uiHits);
+            return uiHits.Count > 0;
+        }
 
-        /// Height (reference pixels) available to the minimap. Desktop:
-        /// whatever is left of the column above the camera buttons, the
-        /// SubLevel row (if any) and the play button.
-        public static float SideInnerHeightRef => IsMobile
-            ? ScreenHeightRef - SideContentTopRef - SideMargin
-            : Mathf.Max(80f, ScreenHeightRef - SideMargin - CameraButtonsBlockRef - SideMargin
-                - (HasSubLevelNavRow ? SubLevelNavRowHeight + SideMargin : 0f)
-                - PlayButtonHeight - SideMargin);
-
-        /// Screen pixels per canvas reference pixel (CanvasScaler match-width).
-        public static float CanvasScale => Screen.width / ReferenceWidth;
-
-        public static bool IsInMainView(Vector2 screenPos) => IsMobile
-            ? screenPos.y > Screen.height * (1f - MobileMainViewFraction)
-            : screenPos.x < Screen.width * DesktopMainViewFraction;
+        /// The main view covers the whole screen; only the UI on top of it
+        /// takes presses away.
+        public static bool IsInMainView(Vector2 screenPos) => !IsOverUI(screenPos);
 
         /// Gives a UI canvas the reference resolution of the current mode.
         public static void ApplyTo(UnityEngine.UI.CanvasScaler scaler)
@@ -142,24 +136,10 @@ namespace MarbleOrchestra.Grid
             outline.effectDistance = new Vector2(3f, 3f);
         }
 
-        /// Restricts the camera to the main view and adds a plain
-        /// background camera behind it, so the side region doesn't show
-        /// uncleared frame-buffer garbage.
+        /// The main camera fills the whole screen.
         public static void ApplyTo(Camera mainCamera)
         {
-            mainCamera.rect = IsMobile
-                ? new Rect(0f, 1f - MobileMainViewFraction, 1f, MobileMainViewFraction)
-                : new Rect(0f, 0f, DesktopMainViewFraction, 1f);
-
-            if (GameObject.Find("SideColumnBackdrop") != null) return;
-
-            GameObject go = new GameObject("SideColumnBackdrop");
-            Camera backdrop = go.AddComponent<Camera>();
-            backdrop.clearFlags = CameraClearFlags.SolidColor;
-            backdrop.backgroundColor = new Color(0.1f, 0.11f, 0.13f, 1f);
-            backdrop.cullingMask = 0;
-            backdrop.depth = mainCamera.depth - 1f;
-            backdrop.rect = new Rect(0f, 0f, 1f, 1f);
+            mainCamera.rect = new Rect(0f, 0f, 1f, 1f);
         }
     }
 }

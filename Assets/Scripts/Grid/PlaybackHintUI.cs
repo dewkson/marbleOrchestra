@@ -6,14 +6,21 @@ using UnityEngine.UI;
 namespace MarbleOrchestra.Grid
 {
     /// <summary>
-    /// Big play/stop button at the bottom of the right screen column (see
-    /// GameViewLayout): tells the player they can test the current track
-    /// with SPACE or a click once a valid Start-to-Goal connection exists,
-    /// and switches back to planning while simulating.
-    /// Builds its own Canvas/Text at runtime, matching this project's
-    /// pattern of procedurally-built visuals - no scene/prefab setup needed.
-    /// Lives on its own GameObject; marbleController is wired in the
-    /// Inspector or auto-found at Awake.
+    /// Main overlay UI on top of the full-screen game view (see
+    /// GameViewLayout):
+    /// - Bottom center, music-player style: a round Play/Pause button
+    ///   (Play = planning -> play mode, Pause = back to planning, same as
+    ///   SPACE via MarbleController.TogglePlay) with a caption below, and
+    ///   round "Zurück"/"Weiter" skip buttons left and right of it that
+    ///   switch SubLevels (MarbleController.PressPreviousSubLevel /
+    ///   PressNextSubLevel). The skip buttons only exist in levels with
+    ///   several SubLevels and are dimmed while there is nowhere to go.
+    /// - Top center: a status text field - how to proceed while planning,
+    ///   and the winning message (see 0070) once every SubLevel has a valid
+    ///   track (MarbleController.IsLevelComplete), with a short pop-in.
+    /// Builds its own Canvas at runtime, matching this project's pattern of
+    /// procedurally-built visuals - no scene/prefab setup needed.
+    /// marbleController is wired in the Inspector or auto-found at Awake.
     /// </summary>
     public class PlaybackHintUI : MonoBehaviour
     {
@@ -22,111 +29,149 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private Color notReadyColor = new Color(0.85f, 0.85f, 0.85f, 0.6f);
         [SerializeField] private Color playingColor = new Color(0.95f, 0.8f, 0.3f);
 
-        private Text label;
-        private Image panel;
-        private Button button;
-        private CanvasScaler canvasScaler;
-        private RectTransform panelRect;
-        private RectTransform labelRect;
-        private Image icon;
-        private Sprite playSprite, pauseSprite;
+        [Header("Texte")]
+        [SerializeField] private string playCaption = "Bahn testen";
+        [SerializeField] private string pauseCaption = "Bahn planen";
+        [SerializeField] private string connectText = "Verbinde Start und Ziel, um die Bahn zu testen.";
+        [SerializeField] private string trackReadyText = "Verbindung steht! Du kannst die Bahn jetzt testen.";
+        [SerializeField] private string completePlanningText = "Level abgeschlossen. Du kannst die Bahn jetzt testen.";
+        [SerializeField] private string completePlayingText = "Level abgeschlossen. Nicer Track";
 
-        private const float IconSize = 90f;
-        private const float IconMargin = 36f;
+        [Header("Statusfeld")]
+        [Tooltip("Maximale Schriftgröße - die Schrift schrumpft automatisch, falls das Feld zu schmal ist.")]
+        [SerializeField] private int statusFontSize = 36;
+        [Tooltip("Dauer des Einblend-Effekts bei \"Level abgeschlossen\" in Sekunden.")]
+        [SerializeField, Min(0.01f)] private float popDuration = 0.35f;
+
+        private static readonly Color ButtonFill = new Color(0.12f, 0.12f, 0.14f, 0.92f);
+        private static readonly Color StatusFill = new Color(0.1f, 0.1f, 0.12f, 0.85f);
+
+        private PathGrid grid;
+        private CanvasScaler canvasScaler;
+
+        private RectTransform controlsRect;
+        private RoundButton playButton, prevButton, nextButton;
+        private Text caption;
+
+        private RectTransform statusRect;
+        private Outline statusOutline;
+        private Text statusText;
+        private string shownStatus;
+        private float popElapsed = float.MaxValue;
+
+        /// A round button: dark disc, colored ring, icon in the middle.
+        private class RoundButton
+        {
+            public GameObject GameObject;
+            public RectTransform Rect;
+            public Button Button;
+            public Image Ring;
+            public Image Icon;
+            public CanvasGroup Group;
+
+            public void SetActive(bool active)
+            {
+                if (GameObject.activeSelf != active) GameObject.SetActive(active);
+            }
+
+            public void SetUsable(bool usable)
+            {
+                Button.interactable = usable;
+                Group.alpha = usable ? 1f : 0.35f;
+            }
+        }
 
         private void Awake()
         {
             if (marbleController == null) marbleController = FindAnyObjectByType<MarbleController>();
+            grid = FindAnyObjectByType<PathGrid>(FindObjectsInactive.Include); // inactive while playing (see MarbleController.PlayRoutine)
             EnsureEventSystem();
             BuildUI();
-            // "Nice Beat" winning indicator (see 0070) rides along with the play button, so the scene needs no extra setup.
-            if (FindAnyObjectByType<LevelCompleteUI>() == null) gameObject.AddComponent<LevelCompleteUI>();
-        }
-
-        /// Play triangle / pause bars at the left of the button; hidden (and
-        /// the label re-centered) when there is no icon.
-        private void ShowIcon(Sprite sprite, Color color)
-        {
-            icon.gameObject.SetActive(sprite != null);
-            icon.sprite = sprite;
-            icon.color = color;
-        }
-
-        private static Sprite CreateIconSprite(bool play)
-        {
-            const int size = 128;
-            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            Color32[] pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                float a;
-                if (play)
-                {
-                    // Triangle (0.22,0.1) (0.22,0.9) (0.85,0.5): approximate signed distance to its edges, soft 1px edge.
-                    float d1 = u - 0.22f;
-                    float d2 = (0.4f * (0.85f - u) / 0.63f - Mathf.Abs(v - 0.5f)) * 0.844f;
-                    float d = Mathf.Min(d1, d2) * size;
-                    a = Mathf.Clamp01(d + 0.5f);
-                }
-                else
-                {
-                    bool bar = (u > 0.2f && u < 0.4f || u > 0.6f && u < 0.8f) && v > 0.12f && v < 0.88f;
-                    a = bar ? 1f : 0f;
-                }
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
-            }
-            tex.SetPixels32(pixels);
-            tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
-        }
-
-        private void UpdateLayout()
-        {
-            GameViewLayout.ApplyTo(canvasScaler); // Desktop / Mobile reference resolution (see 0060)
-            if (GameViewLayout.IsMobile)
-            {
-                // Full width, between the 3D view above and the strip below.
-                panelRect.anchorMin = panelRect.anchorMax = panelRect.pivot = new Vector2(0.5f, 1f);
-                panelRect.anchoredPosition = new Vector2(0f, -(GameViewLayout.SideTopRef + GameViewLayout.SideMargin));
-                panelRect.sizeDelta = new Vector2(GameViewLayout.ReferenceWidth - 2f * GameViewLayout.SideMargin, GameViewLayout.PlayButtonHeight);
-            }
-            else
-            {
-                panelRect.anchorMin = panelRect.anchorMax = panelRect.pivot = new Vector2(1f, 0f);
-                panelRect.anchoredPosition = new Vector2(-GameViewLayout.SideMargin, GameViewLayout.SideMargin);
-                panelRect.sizeDelta = new Vector2(GameViewLayout.ColumnWidthRef, GameViewLayout.PlayButtonHeight);
-            }
         }
 
         private void Update()
         {
+            GameViewLayout.ApplyTo(canvasScaler); // Desktop / Mobile reference resolution
             UpdateLayout();
+            if (marbleController == null) return;
 
-            if (marbleController.IsPlaying)
-            {
-                label.text = "Zurück zur Planung";
-                label.color = playingColor;
-                button.interactable = true;
-                ShowIcon(pauseSprite, playingColor);
-                return;
-            }
+            UpdatePlayButton();
+            UpdateSkipButtons();
+            UpdateStatus();
+        }
 
-            if (marbleController.CanPlay)
+        private void UpdateLayout()
+        {
+            controlsRect.anchoredPosition = new Vector2(0f, GameViewLayout.ControlsBottomMargin);
+            statusRect.anchoredPosition = new Vector2(0f, -GameViewLayout.StatusTopMargin);
+            statusRect.sizeDelta = new Vector2(GameViewLayout.StatusWidthRef, GameViewLayout.StatusHeight);
+        }
+
+        private void UpdatePlayButton()
+        {
+            bool playing = marbleController.IsPlaying;
+            bool usable = playing || marbleController.CanPlay;
+            Color color = playing ? playingColor : usable ? readyColor : notReadyColor;
+
+            playButton.Icon.sprite = playing ? UISprites.Pause : UISprites.Play;
+            playButton.Icon.rectTransform.anchoredPosition = new Vector2(playing ? 0f : 6f, 0f); // the triangle's weight sits left of its box center
+            playButton.Icon.color = color;
+            playButton.Ring.color = color;
+            playButton.Button.interactable = usable;
+            playButton.Group.alpha = usable ? 1f : 0.6f;
+
+            caption.text = playing ? pauseCaption : playCaption;
+            caption.color = color;
+        }
+
+        private void UpdateSkipButtons()
+        {
+            bool show = grid != null && grid.SubLevelCount > 1;
+            prevButton.SetActive(show);
+            nextButton.SetActive(show);
+            if (!show) return;
+
+            prevButton.SetUsable(marbleController.PreviousSubLevelTarget >= 0);
+            nextButton.SetUsable(marbleController.NextSubLevelTarget >= 0);
+        }
+
+        private void UpdateStatus()
+        {
+            bool playing = marbleController.IsPlaying;
+            bool complete = marbleController.IsLevelComplete;
+            string text = complete ? (playing ? completePlayingText : completePlanningText)
+                : playing ? null
+                : marbleController.CanPlay ? trackReadyText
+                : connectText;
+
+            bool show = !string.IsNullOrEmpty(text);
+            if (statusRect.gameObject.activeSelf != show) statusRect.gameObject.SetActive(show);
+
+            if (text != shownStatus)
             {
-                label.text = "Bahn testen";
-                label.color = readyColor;
-                button.interactable = true;
-                ShowIcon(playSprite, readyColor);
+                // Pop in whenever the winning message newly appears.
+                bool wasComplete = shownStatus == completePlanningText || shownStatus == completePlayingText;
+                if (complete && !wasComplete) popElapsed = 0f;
+                shownStatus = text;
+                if (show) statusText.text = text;
             }
-            else
+            if (!show) return;
+
+            statusText.color = complete ? readyColor : Color.white;
+            statusText.fontStyle = complete ? FontStyle.Bold : FontStyle.Normal;
+            statusOutline.effectColor = complete ? readyColor : new Color(1f, 1f, 1f, 0.5f);
+            if (statusText.resizeTextMaxSize != statusFontSize) statusText.resizeTextMaxSize = statusText.fontSize = statusFontSize;
+
+            // Overshooting pop-in (ease-out-back): 0 -> ~1.1 -> 1.
+            float scale = 1f;
+            if (popElapsed < popDuration)
             {
-                label.text = "Verbinde Start und Ziel,\num die Bahn zu testen";
-                label.color = notReadyColor;
-                button.interactable = false;
-                ShowIcon(null, notReadyColor);
+                popElapsed += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(popElapsed / popDuration) - 1f;
+                const float c1 = 1.70158f;
+                scale = Mathf.Max(0f, 1f + (c1 + 1f) * u * u * u + c1 * u * u);
             }
+            statusRect.localScale = Vector3.one * scale;
         }
 
         private static void EnsureEventSystem()
@@ -146,57 +191,144 @@ namespace MarbleOrchestra.Grid
             Canvas canvas = canvasGO.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 
-            CanvasScaler scaler = canvasGO.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            canvasScaler = scaler;
-            GameViewLayout.ApplyTo(scaler);
+            canvasScaler = canvasGO.AddComponent<CanvasScaler>();
+            canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            GameViewLayout.ApplyTo(canvasScaler);
 
             canvasGO.AddComponent<GraphicRaycaster>();
 
-            // Big play/stop button at the bottom of the right column;
-            // clicking it does the same as SPACE (MarbleController.TogglePlay).
-            GameObject panelGO = new GameObject("HintPanel");
-            panelGO.transform.SetParent(canvasGO.transform, false);
-            panel = panelGO.AddComponent<Image>();
-            GameViewLayout.StyleAsButton(panel);
-
-            RectTransform panelRect = panelGO.GetComponent<RectTransform>();
-            panelRect.anchorMin = panelRect.anchorMax = panelRect.pivot = new Vector2(1f, 0f);
-            panelRect.anchoredPosition = new Vector2(-GameViewLayout.SideMargin, GameViewLayout.SideMargin);
-            this.panelRect = panelRect;
+            BuildControls(canvasGO.transform);
+            BuildStatus(canvasGO.transform);
             UpdateLayout();
+        }
 
-            button = panelGO.AddComponent<Button>();
-            button.targetGraphic = panel;
+        /// Player controls, anchored at the bottom center. The container's
+        /// origin is the bottom of the caption; the buttons sit above it.
+        private void BuildControls(Transform parent)
+        {
+            GameObject controlsGO = new GameObject("PlayerControls", typeof(RectTransform));
+            controlsGO.transform.SetParent(parent, false);
+            controlsRect = (RectTransform)controlsGO.transform;
+            controlsRect.anchorMin = controlsRect.anchorMax = controlsRect.pivot = new Vector2(0.5f, 0f);
+            controlsRect.sizeDelta = Vector2.zero;
+
+            float buttonsCenterY = GameViewLayout.CaptionHeight + GameViewLayout.CaptionGap + GameViewLayout.PlayButtonDiameter / 2f;
+            float skipX = GameViewLayout.PlayButtonDiameter / 2f + GameViewLayout.SkipButtonGap + GameViewLayout.SkipButtonDiameter / 2f;
+
+            playButton = CreateRoundButton(controlsRect, "PlayPauseButton", GameViewLayout.PlayButtonDiameter, new Vector2(0f, buttonsCenterY), 0.42f, () => marbleController.TogglePlay());
+            prevButton = CreateRoundButton(controlsRect, "PrevSubLevelButton", GameViewLayout.SkipButtonDiameter, new Vector2(-skipX, buttonsCenterY), 0.45f, () => marbleController.PressPreviousSubLevel());
+            nextButton = CreateRoundButton(controlsRect, "NextSubLevelButton", GameViewLayout.SkipButtonDiameter, new Vector2(skipX, buttonsCenterY), 0.45f, () => marbleController.PressNextSubLevel());
+            prevButton.Icon.sprite = UISprites.Skip(false);
+            nextButton.Icon.sprite = UISprites.Skip(true);
+            prevButton.Icon.color = nextButton.Icon.color = Color.white;
+            prevButton.Ring.color = nextButton.Ring.color = Color.white;
+
+            GameObject captionGO = new GameObject("Caption", typeof(RectTransform));
+            captionGO.transform.SetParent(controlsRect, false);
+            caption = captionGO.AddComponent<Text>();
+            caption.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            caption.fontSize = 28;
+            caption.alignment = TextAnchor.MiddleCenter;
+            caption.horizontalOverflow = HorizontalWrapMode.Overflow;
+            caption.raycastTarget = false;
+            AddShadow(captionGO);
+            RectTransform captionRect = (RectTransform)captionGO.transform;
+            captionRect.anchorMin = captionRect.anchorMax = new Vector2(0.5f, 0f);
+            captionRect.pivot = new Vector2(0.5f, 0f);
+            captionRect.anchoredPosition = Vector2.zero;
+            captionRect.sizeDelta = new Vector2(400f, GameViewLayout.CaptionHeight);
+        }
+
+        private RoundButton CreateRoundButton(Transform parent, string name, float diameter, Vector2 center, float iconFraction, UnityEngine.Events.UnityAction onClick)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            RectTransform rect = (RectTransform)go.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = center;
+            rect.sizeDelta = new Vector2(diameter, diameter);
+
+            Image fill = go.AddComponent<Image>();
+            fill.sprite = UISprites.Disc;
+            fill.color = ButtonFill;
+            fill.alphaHitTestMinimumThreshold = 0.5f; // only the round area takes clicks
+
+            Button button = go.AddComponent<Button>();
+            button.targetGraphic = fill;
             ColorBlock colors = button.colors;
-            colors.disabledColor = Color.white; // keep the panel look; the label color signals "not ready"
+            colors.highlightedColor = new Color(1.4f, 1.4f, 1.4f, 1f);
+            colors.pressedColor = new Color(2f, 2f, 2f, 1f);
+            colors.disabledColor = Color.white; // CanvasGroup alpha signals "not usable"
             button.colors = colors;
-            button.onClick.AddListener(() => marbleController.TogglePlay());
+            button.onClick.AddListener(onClick);
 
-            GameObject labelGO = new GameObject("HintLabel");
-            labelGO.transform.SetParent(panelGO.transform, false);
-            label = labelGO.AddComponent<Text>();
-            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize = 36;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.raycastTarget = false;
+            Image ring = CreateChildImage(rect, "Ring", UISprites.Ring, Vector2.one * diameter);
+            Image icon = CreateChildImage(rect, "Icon", null, Vector2.one * diameter * iconFraction);
+            icon.preserveAspect = true;
 
-            labelRect = labelGO.GetComponent<RectTransform>();
+            return new RoundButton
+            {
+                GameObject = go,
+                Rect = rect,
+                Button = button,
+                Ring = ring,
+                Icon = icon,
+                Group = go.AddComponent<CanvasGroup>(),
+            };
+        }
+
+        private static Image CreateChildImage(RectTransform parent, string name, Sprite sprite, Vector2 size)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            Image image = go.AddComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            RectTransform rect = (RectTransform)go.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = size;
+            return image;
+        }
+
+        /// Status text field at the top center. Purely informative - never
+        /// takes clicks.
+        private void BuildStatus(Transform parent)
+        {
+            GameObject statusGO = new GameObject("StatusField", typeof(RectTransform));
+            statusGO.transform.SetParent(parent, false);
+            statusRect = (RectTransform)statusGO.transform;
+            statusRect.anchorMin = statusRect.anchorMax = statusRect.pivot = new Vector2(0.5f, 1f);
+
+            Image statusBackground = statusGO.AddComponent<Image>();
+            statusBackground.color = StatusFill;
+            statusBackground.raycastTarget = false;
+            statusOutline = statusGO.AddComponent<Outline>();
+            statusOutline.effectDistance = new Vector2(2f, 2f);
+
+            GameObject labelGO = new GameObject("Label", typeof(RectTransform));
+            labelGO.transform.SetParent(statusRect, false);
+            statusText = labelGO.AddComponent<Text>();
+            statusText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            statusText.fontSize = statusFontSize;
+            statusText.alignment = TextAnchor.MiddleCenter;
+            statusText.resizeTextForBestFit = true;
+            statusText.resizeTextMinSize = 18;
+            statusText.resizeTextMaxSize = statusFontSize;
+            statusText.raycastTarget = false;
+
+            RectTransform labelRect = (RectTransform)labelGO.transform;
             labelRect.anchorMin = Vector2.zero;
             labelRect.anchorMax = Vector2.one;
-            labelRect.offsetMin = Vector2.zero;
-            labelRect.offsetMax = Vector2.zero;
+            labelRect.offsetMin = new Vector2(24f, 8f); // padding inside the frame
+            labelRect.offsetMax = new Vector2(-24f, -8f);
+        }
 
-            playSprite = CreateIconSprite(true);
-            pauseSprite = CreateIconSprite(false);
-            GameObject iconGO = new GameObject("Icon", typeof(RectTransform));
-            iconGO.transform.SetParent(panelGO.transform, false);
-            icon = iconGO.AddComponent<Image>();
-            icon.raycastTarget = false;
-            RectTransform iconRect = (RectTransform)iconGO.transform;
-            iconRect.anchorMin = iconRect.anchorMax = iconRect.pivot = new Vector2(0f, 0.5f);
-            iconRect.anchoredPosition = new Vector2(IconMargin, 0f);
-            iconRect.sizeDelta = new Vector2(IconSize, IconSize);
+        private static void AddShadow(GameObject go)
+        {
+            Shadow shadow = go.AddComponent<Shadow>(); // readable over the level without a background
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+            shadow.effectDistance = new Vector2(2f, -2f);
         }
     }
 }

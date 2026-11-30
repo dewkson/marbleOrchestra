@@ -75,18 +75,25 @@ namespace MarbleOrchestra.Grid
             Vector3 forward = planRotation * Vector3.forward;
             Vector3 up = planRotation * Vector3.up;
 
-            // The camera only covers the left game column (see
-            // GameViewLayout), so its own pixel aspect decides the fit; the
-            // grid is centered in it with just the padding as margin.
+            // The camera fills the whole screen, but the overlay UI (see
+            // GameViewLayout) covers a band at the top (status field) and
+            // at the bottom (player controls): the grid is fitted into the
+            // free band in between and centered there, with just the
+            // padding as margin.
             float aspect = (float)cam.pixelWidth / Mathf.Max(1, cam.pixelHeight);
-            // Mobile (see 0060): the camera spans the full width, so keep the
-            // layout's side margin free at the left and right screen edge.
-            if (GameViewLayout.IsMobile) aspect *= 1f - 2f * GameViewLayout.SideMargin / GameViewLayout.ReferenceWidth;
-            float verticalSize = extents.Up + padding;
+            float screenHeightRef = Mathf.Max(1f, GameViewLayout.ScreenHeightRef);
+            float topRef = GameViewLayout.TopReservedRef;
+            float bottomRef = GameViewLayout.BottomReservedRef;
+            float freeFraction = Mathf.Max(0.3f, 1f - (topRef + bottomRef) / screenHeightRef);
+            float verticalSize = (extents.Up + padding) / freeFraction;
             float horizontalSize = (extents.Right + padding) / aspect;
             orthographicSize = Mathf.Max(verticalSize, horizontalSize);
 
-            Vector3 center = bounds.center;
+            // Shift the view so the grid sits in the middle of the free band:
+            // (bottom - top) / 2 reference pixels above the screen center,
+            // at 2 * orthographicSize world units per screen height.
+            float shift = (bottomRef - topRef) / screenHeightRef * orthographicSize;
+            Vector3 center = bounds.center - up * shift;
 
             // Keep whatever distance from the grid plane the camera was
             // originally placed at in the scene (along its own forward
