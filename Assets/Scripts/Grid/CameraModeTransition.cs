@@ -76,7 +76,7 @@ namespace MarbleOrchestra.Grid
         // a view slab this deep costs none of the depth precision the same
         // range would cost under perspective projection.
         [SerializeField] private float forwardClearance = 2000f;
-        [SerializeField] private float followOrthographicSize = 1.5f; // tighter zoom used once following starts, replacing the whole-track framing
+        [SerializeField] private float followOrthographicSize = 2f; // tighter zoom used once following starts, replacing the whole-track framing
         [SerializeField] private float followSmoothTime = 0.3f; // SmoothDamp time constant - the "sanft" in sanfter Kamera-Follow
 
         [Header("Free Camera (see 0044)")]
