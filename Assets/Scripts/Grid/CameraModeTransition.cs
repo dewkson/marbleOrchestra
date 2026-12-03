@@ -76,7 +76,7 @@ namespace MarbleOrchestra.Grid
         // a view slab this deep costs none of the depth precision the same
         // range would cost under perspective projection.
         [SerializeField] private float forwardClearance = 2000f;
-        [SerializeField] private float followOrthographicSize = 2f; // tighter zoom used once following starts, replacing the whole-track framing
+        [SerializeField] private float followOrthographicSize = 3f; // tighter zoom used once following starts, replacing the whole-track framing
         [SerializeField] private float followSmoothTime = 0.3f; // SmoothDamp time constant - the "sanft" in sanfter Kamera-Follow
 
         [Header("Free Camera (see 0044)")]
@@ -271,7 +271,36 @@ namespace MarbleOrchestra.Grid
             CameraPose from = CurrentPose();
             CameraPose to = playing ? ComputeIsometricPose(from) : GetPlanPose(from);
 
+            // Pivot the swing on the blocks' TOP surface rather than on
+            // the grid plane / the middle of the block columns: the framed
+            // point of each end is slid along its own forward axis (which
+            // changes nothing on screen) onto the top-surface height the
+            // blocks have at that end - flat on the 2D side, full height on
+            // the 3D side. LerpPose then moves the pivot up/down in step
+            // with GrowToGameplay/ShrinkToFlat (same duration, same
+            // SmoothStep), so it stays on the rising/sinking top surface.
+            if (terrain != null && terrain.TryGetTracksTopHeights(out Bounds finalBounds, out float flatTopY))
+            {
+                float finalTopY = finalBounds.max.y;
+                from = SlideFocusToHeight(from, playing ? flatTopY : finalTopY);
+                to = SlideFocusToHeight(to, playing ? finalTopY : flatTopY);
+            }
+
             transitionRoutine = StartCoroutine(LerpPose(from, to));
+        }
+
+        /// Moves a pose's framed point along the pose's own forward axis
+        /// until it sits at world height y, adjusting the distance so the
+        /// camera position itself stays exactly where it was - an
+        /// orthographic camera frames every point along that axis
+        /// identically, so this only changes what a rotation pivots on.
+        private static CameraPose SlideFocusToHeight(CameraPose pose, float y)
+        {
+            Vector3 forward = pose.Rotation * Vector3.forward;
+            if (Mathf.Abs(forward.y) < 1e-3f) return pose;
+
+            float along = (y - pose.Focus.y) / forward.y;
+            return new CameraPose(pose.Focus + forward * along, pose.Rotation, pose.OrthographicSize, pose.Distance + along);
         }
 
         /// Stops FollowMarble's auto-centering so the player can pan/zoom.
@@ -346,7 +375,9 @@ namespace MarbleOrchestra.Grid
         /// more, never so little a block gets clipped.
         private CameraPose ComputeIsometricPose(CameraPose fallback)
         {
-            if (terrain == null || !terrain.TryGetTracksWorldBounds(out Bounds bounds)) return fallback;
+            // Final bounds, not the current ones: at this moment the blocks
+            // may already have been snapped flat for GrowToGameplay.
+            if (terrain == null || !terrain.TryGetTracksTopHeights(out Bounds bounds, out _)) return fallback;
 
             Quaternion rotation = Quaternion.Euler(pitchDegrees, yawDegrees, 0f);
             BoundsCameraMath.Extents extents = BoundsCameraMath.MeasureExtents(bounds, rotation);
@@ -373,6 +404,20 @@ namespace MarbleOrchestra.Grid
         private void WidenClipRangeFor(float forwardExtent)
         {
             float required = forwardClearance + 4f * forwardExtent + 1f;
+            if (cam.farClipPlane < required) cam.farClipPlane = required;
+        }
+
+        /// Far-plane counterpart of LerpPose's held sweep distance: the
+        /// framed point travels in a straight line between from.Focus and
+        /// to.Focus, so no track point is ever farther from it than the
+        /// larger endpoint offset to the bounds' center plus the bounds'
+        /// half-diagonal - whatever the intermediate rotation.
+        private void WidenClipRangeForSweep(CameraPose from, CameraPose to, float sweepDistance)
+        {
+            if (terrain == null || !terrain.TryGetTracksWorldBounds(out Bounds bounds)) return;
+
+            float focusOffset = Mathf.Max(Vector3.Distance(from.Focus, bounds.center), Vector3.Distance(to.Focus, bounds.center));
+            float required = sweepDistance + focusOffset + bounds.extents.magnitude + 1f;
             if (cam.farClipPlane < required) cam.farClipPlane = required;
         }
 
@@ -607,8 +652,22 @@ namespace MarbleOrchestra.Grid
         /// screen mid-transition. Anchoring on the framed point instead
         /// makes the whole thing independent of how far back the camera
         /// sits - which is what an orthographic projection should do.
+        ///
+        /// The camera distance is NOT interpolated, though: the whole swing
+        /// runs at the larger of the two end distances (at least
+        /// forwardClearance). The 2D plan distance is the scene's authored
+        /// one and only measured from the grid plane - a SubLevel whose
+        /// blocks sit high above that plane (Start Height e.g. 12) would
+        /// otherwise lie behind the near clip plane for the first part of
+        /// the swing, hiding the blocks' top faces. Under orthographic
+        /// projection the distance is invisible, so holding it far out
+        /// costs nothing; only the final frame snaps to the target's own
+        /// distance.
         private IEnumerator LerpPose(CameraPose from, CameraPose to)
         {
+            float sweepDistance = Mathf.Max(forwardClearance, Mathf.Max(from.Distance, to.Distance));
+            WidenClipRangeForSweep(from, to, sweepDistance);
+
             float elapsed = 0f;
             while (elapsed < transitionDuration)
             {
@@ -618,7 +677,7 @@ namespace MarbleOrchestra.Grid
                 ApplyPose(
                     Vector3.Lerp(from.Focus, to.Focus, t),
                     Quaternion.Slerp(from.Rotation, to.Rotation, t),
-                    Mathf.Lerp(from.Distance, to.Distance, t),
+                    sweepDistance,
                     Mathf.Lerp(from.OrthographicSize, to.OrthographicSize, t));
 
                 yield return null;

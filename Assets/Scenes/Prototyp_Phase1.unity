@@ -292,7 +292,7 @@ MonoBehaviour:
   padding: 1
   transitionDuration: 1.1
   forwardClearance: 2000
-  followOrthographicSize: 2
+  followOrthographicSize: 3
   followSmoothTime: 0.3
   freeCamDragThresholdPixels: 8
   scrollZoomSpeed: 0.1

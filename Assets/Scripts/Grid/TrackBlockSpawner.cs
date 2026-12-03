@@ -1357,6 +1357,48 @@ namespace MarbleOrchestra.Grid
             return any;
         }
 
+        /// Like TryGetTracksWorldBounds, but independent of where the
+        /// grow/shrink animation (see GrowToGameplay/ShrinkToFlat) currently
+        /// has the blocks: finalBounds is where the active SubLevel's
+        /// blocks end up at their real gameplay heights, flatTopY the world
+        /// Y of their top surface while sunk to flatStartHeight.
+        /// CameraModeTransition pivots its 2D<->3D swing on exactly that
+        /// top surface, so the swing and the block growth stay in step.
+        public bool TryGetTracksTopHeights(out Bounds finalBounds, out float flatTopY)
+        {
+            finalBounds = default;
+            flatTopY = 0f;
+            bool any = false;
+
+            foreach (TrackInstance track in tracks)
+            {
+                if (grid != null && !grid.IsInActiveSubLevel(track.Path[0])) continue;
+
+                foreach (TrackBlock block in track.Blocks)
+                {
+                    if (block == null) continue;
+                    Renderer renderer = block.GetComponent<Renderer>();
+                    if (renderer == null) continue;
+
+                    float localY = block.transform.localPosition.y;
+                    Bounds final = renderer.bounds;
+                    final.center += LocalYToWorld(block.transform, block.Height - localY);
+                    float flatTop = renderer.bounds.max.y + LocalYToWorld(block.transform, flatStartHeight - localY).y;
+
+                    if (!any) { finalBounds = final; flatTopY = flatTop; any = true; }
+                    else { finalBounds.Encapsulate(final); flatTopY = Mathf.Max(flatTopY, flatTop); }
+                }
+            }
+
+            return any;
+        }
+
+        private static Vector3 LocalYToWorld(Transform block, float localDeltaY)
+        {
+            Vector3 local = new Vector3(0f, localDeltaY, 0f);
+            return block.parent != null ? block.parent.TransformVector(local) : local;
+        }
+
         private TrackInstance FindTrackByStart(Vector2Int start)
         {
             foreach (TrackInstance track in tracks)

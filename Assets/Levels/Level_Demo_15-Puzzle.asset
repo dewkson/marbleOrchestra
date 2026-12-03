@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0aa83a5d77470874ab782e44c644ae6b, type: 3}
   m_Name: Level_Demo_15-Puzzle
   m_EditorClassIdentifier: Assembly-CSharp::MarbleOrchestra.Grid.LevelData
-  width: 13
+  width: 19
   height: 14
   gameMode: 1
   loopLengthSteps: 8
@@ -33,6 +33,12 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 11400000, guid: ae93e6e983db0d241be6dc3f170d9fed, type: 2}
   - {fileID: 11400000, guid: f998b56ef0e6c0f40a9425bf404ff078, type: 2}
   - {fileID: 0}
@@ -42,6 +48,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
   - {fileID: 0}
   - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 11400000, guid: 9e795f7fa45d65a45a242705bdc714ff, type: 2}
@@ -55,6 +67,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
   - {fileID: 11400000, guid: f998b56ef0e6c0f40a9425bf404ff078, type: 2}
   - {fileID: 11400000, guid: 4c8fabd6536ccb1409a4dbe904742a93, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
@@ -72,6 +90,12 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 11400000, guid: f998b56ef0e6c0f40a9425bf404ff078, type: 2}
+  - {fileID: 11400000, guid: 7ef590cae7af4c84bb3f852e192b24e3, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -80,6 +104,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: fb447671b2ee7c143807ae812658b644, type: 2}
   - {fileID: 11400000, guid: be91dc962a1d479489f1250ec9f6729b, type: 2}
   - {fileID: 11400000, guid: f998b56ef0e6c0f40a9425bf404ff078, type: 2}
+  - {fileID: 11400000, guid: 27cfed944490f9c4fa1dea891414e54c, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
+  - {fileID: 11400000, guid: 27cfed944490f9c4fa1dea891414e54c, type: 2}
+  - {fileID: 11400000, guid: ae93e6e983db0d241be6dc3f170d9fed, type: 2}
   - {fileID: 11400000, guid: 27cfed944490f9c4fa1dea891414e54c, type: 2}
   - {fileID: 0}
   - {fileID: 0}
@@ -97,6 +127,9 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -105,6 +138,15 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: 27cfed944490f9c4fa1dea891414e54c, type: 2}
+  - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -122,6 +164,12 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
+  - {fileID: 11400000, guid: 9e795f7fa45d65a45a242705bdc714ff, type: 2}
+  - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 11400000, guid: 08776b09c982e5848bcb41d861b160c0, type: 2}
   - {fileID: 11400000, guid: ae93e6e983db0d241be6dc3f170d9fed, type: 2}
   - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
@@ -129,8 +177,34 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
+  - {fileID: 11400000, guid: f4ae79fc787b4ea46af142b5dfedfe62, type: 2}
+  - {fileID: 11400000, guid: f998b56ef0e6c0f40a9425bf404ff078, type: 2}
+  - {fileID: 11400000, guid: ae93e6e983db0d241be6dc3f170d9fed, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: f998b56ef0e6c0f40a9425bf404ff078, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 11400000, guid: 27cfed944490f9c4fa1dea891414e54c, type: 2}
   - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
+  - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
+  - {fileID: 11400000, guid: 9e795f7fa45d65a45a242705bdc714ff, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 11400000, guid: ae93e6e983db0d241be6dc3f170d9fed, type: 2}
   - {fileID: 0}
   - {fileID: 0}
@@ -141,24 +215,16 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 11400000, guid: f998b56ef0e6c0f40a9425bf404ff078, type: 2}
-  - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
+  - {fileID: 11400000, guid: 08776b09c982e5848bcb41d861b160c0, type: 2}
   - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
+  - {fileID: 0}
   - {fileID: 11400000, guid: f998b56ef0e6c0f40a9425bf404ff078, type: 2}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 11400000, guid: 9e795f7fa45d65a45a242705bdc714ff, type: 2}
-  - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
   - {fileID: 11400000, guid: f998b56ef0e6c0f40a9425bf404ff078, type: 2}
-  - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -168,10 +234,16 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f66cb0683f663844f9e1c081bc0d3306, type: 2}
   - {fileID: 0}
   - {fileID: 0}
-  - {fileID: 11400000, guid: f998b56ef0e6c0f40a9425bf404ff078, type: 2}
-  - {fileID: 11400000, guid: f66cb0683f663844f9e1c081bc0d3306, type: 2}
-  - {fileID: 11400000, guid: 8f47d152a8d1e484fa73f93459211196, type: 2}
-  - {fileID: 11400000, guid: 9e795f7fa45d65a45a242705bdc714ff, type: 2}
+  - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
+  - {fileID: 11400000, guid: ae93e6e983db0d241be6dc3f170d9fed, type: 2}
+  - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
+  - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: 08776b09c982e5848bcb41d861b160c0, type: 2}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: ae93e6e983db0d241be6dc3f170d9fed, type: 2}
+  - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 11400000, guid: b6d8844e0d2c69844807e92e8733fe89, type: 2}
@@ -181,10 +253,22 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9e795f7fa45d65a45a242705bdc714ff, type: 2}
   - {fileID: 0}
   - {fileID: 0}
-  - {fileID: 11400000, guid: 06138dfe9d2e7e24d975b8c250c45273, type: 2}
+  - {fileID: 11400000, guid: 9e795f7fa45d65a45a242705bdc714ff, type: 2}
+  - {fileID: 11400000, guid: ae93e6e983db0d241be6dc3f170d9fed, type: 2}
+  - {fileID: 11400000, guid: c19e2fd77dda78c4e9ad3765c8cafe7a, type: 2}
   - {fileID: 0}
-  - {fileID: 11400000, guid: ae93e6e983db0d241be6dc3f170d9fed, type: 2}
-  - {fileID: 11400000, guid: ae93e6e983db0d241be6dc3f170d9fed, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -229,6 +313,18 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 11400000, guid: 64ac79fd28b01df4d8ae7f3c364c7956, type: 2}
   - {fileID: 11400000, guid: 64ac79fd28b01df4d8ae7f3c364c7956, type: 2}
   - {fileID: 0}
@@ -241,6 +337,12 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 11400000, guid: 64ac79fd28b01df4d8ae7f3c364c7956, type: 2}
   - {fileID: 0}
   - {fileID: 0}
@@ -262,6 +364,18 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: eb17afb3d96d1164c8809f855d9545b7, type: 2}
+  - {fileID: 11400000, guid: b02d0a61a06244442b915b8c263bb5f5, type: 2}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -279,6 +393,24 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 11400000, guid: 1b184cefc3019034eb76765b4d4b30b5, type: 2}
+  - {fileID: 11400000, guid: b56b2ba782cff144088371c896f80731, type: 2}
+  - {fileID: 11400000, guid: 701393b5affea374e96831fcf271e59a, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -309,6 +441,63 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c78e125091836ac48b175d0592c17945, type: 2}
   - {fileID: 0}
   - {fileID: 11400000, guid: c78e125091836ac48b175d0592c17945, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: f69d9986827711c41868227f59dbbb65, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: 9eea133fc40cb154bb9401311f69b12f, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: b02d0a61a06244442b915b8c263bb5f5, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: 1b184cefc3019034eb76765b4d4b30b5, type: 2}
+  - {fileID: 11400000, guid: eb17afb3d96d1164c8809f855d9545b7, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 11400000, guid: 6556ab740c28f6247860cdc970a82b21, type: 2}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -326,6 +515,10 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 11400000, guid: 6556ab740c28f6247860cdc970a82b21, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 0}
   - {fileID: 11400000, guid: 6489a9e6eacbe8c4c900894736815b68, type: 2}
   - {fileID: 0}
@@ -339,34 +532,6 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  - {fileID: 11400000, guid: 9eea133fc40cb154bb9401311f69b12f, type: 2}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 11400000, guid: 6556ab740c28f6247860cdc970a82b21, type: 2}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 11400000, guid: 6556ab740c28f6247860cdc970a82b21, type: 2}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 11400000, guid: f69d9986827711c41868227f59dbbb65, type: 2}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -382,8 +547,95 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  blocked: 0101010101010101010101010101010000000101010000000001010000000000010100000000010100000000000101000000000101010101010101010000000001010101010101010100000000010100000000000101010101010101000000000001010101010101010000000000010100000000010101010101010101000000000101010101010101010000000001010000000000010100000000010100000000000101000000000101010101010101010101010101
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  blocked: 0101010101010101010101010101010101010101010000000101010000000001010101010101010000000000010100000000010101010101010100000000000101000000000101010000000101010101010101010000000001010000000001010101010101010100000000010100000000010100000000000101010101010101000001010101000000000001010101010101010100000001010000000000010100000000010101000101010101010101010101000000000101010000000101010101010101010000000001010000000001010000000000010100000000010100000001010100000000000101000000000101010101010101010101010101010101010101010101010101
   heightOverrides:
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
+  - NaN
   - NaN
   - NaN
   - NaN
@@ -755,6 +1007,90 @@ MonoBehaviour:
   - image: {fileID: 0}
   - image: {fileID: 0}
   - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
+  - image: {fileID: 0}
   blockColorOverrides:
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
@@ -777,13 +1113,6 @@ MonoBehaviour:
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0, g: 0, b: 0, a: 0}
-  - color: {r: 0, g: 0, b: 0, a: 0}
-  - color: {r: 0, g: 0, b: 0, a: 0}
-  - color: {r: 0, g: 0, b: 0, a: 0}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
@@ -794,6 +1123,31 @@ MonoBehaviour:
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
@@ -810,10 +1164,22 @@ MonoBehaviour:
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0, g: 0, b: 0, a: 0}
@@ -835,6 +1201,10 @@ MonoBehaviour:
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
@@ -844,6 +1214,14 @@ MonoBehaviour:
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
@@ -861,6 +1239,12 @@ MonoBehaviour:
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.4509804, g: 0.2, b: 0.20784314, a: 1}
   - color: {r: 0.4509804, g: 0.2, b: 0.20784314, a: 1}
   - color: {r: 0.4509804, g: 0.2, b: 0.20784314, a: 1}
@@ -868,6 +1252,25 @@ MonoBehaviour:
   - color: {r: 0.4509804, g: 0.2, b: 0.20784314, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0, g: 0, b: 0, a: 0}
@@ -875,13 +1278,6 @@ MonoBehaviour:
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0, g: 0, b: 0, a: 0}
@@ -893,6 +1289,12 @@ MonoBehaviour:
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0, g: 0, b: 0, a: 0}
@@ -912,6 +1314,12 @@ MonoBehaviour:
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
   - color: {r: 0.4509804, g: 0.3254902, b: 0.2, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
@@ -920,10 +1328,16 @@ MonoBehaviour:
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
@@ -932,6 +1346,12 @@ MonoBehaviour:
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
@@ -1026,6 +1446,42 @@ MonoBehaviour:
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
   - type: 1
     flashColor: {r: 0.05490195, g: 0.23563358, b: 0.69803923, a: 1}
     duration: 0.2
@@ -1062,6 +1518,24 @@ MonoBehaviour:
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
   - type: 1
     flashColor: {r: 0.05490195, g: 0.23563358, b: 0.69803923, a: 1}
     duration: 0.2
@@ -1125,6 +1599,42 @@ MonoBehaviour:
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 1
+    flashColor: {r: 0.25663045, g: 0.745283, b: 0.5130302, a: 1}
+    duration: 0.4
+  - type: 1
+    flashColor: {r: 0.25663045, g: 0.745283, b: 0.5130302, a: 1}
+    duration: 0.4
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
@@ -1176,6 +1686,60 @@ MonoBehaviour:
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
+  - type: 1
+    flashColor: {r: 0.25663045, g: 0.745283, b: 0.5130302, a: 1}
+    duration: 0.4
+  - type: 1
+    flashColor: {r: 0.25663045, g: 0.745283, b: 0.5130302, a: 1}
+    duration: 0.4
+  - type: 1
+    flashColor: {r: 0.25663045, g: 0.745283, b: 0.5130302, a: 1}
+    duration: 0.4
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
@@ -1281,8 +1845,83 @@ MonoBehaviour:
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
   - type: 1
-    flashColor: {r: 0.13536847, g: 0.56301594, b: 0.735849, a: 1}
+    flashColor: {r: 0.22841759, g: 0.58700293, b: 0.8207547, a: 1}
+    duration: 0.4
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 1
+    flashColor: {r: 0.22841759, g: 0.58700293, b: 0.8207547, a: 1}
+    duration: 0.4
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 1
+    flashColor: {r: 0.25663045, g: 0.745283, b: 0.5130302, a: 1}
     duration: 0.4
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
@@ -1320,27 +1959,6 @@ MonoBehaviour:
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
-  - type: 1
-    flashColor: {r: 0.13536847, g: 0.56301594, b: 0.735849, a: 1}
-    duration: 0.4
-  - type: 0
-    flashColor: {r: 0, g: 0, b: 0, a: 0}
-    duration: 0
-  - type: 0
-    flashColor: {r: 0, g: 0, b: 0, a: 0}
-    duration: 0
-  - type: 0
-    flashColor: {r: 0, g: 0, b: 0, a: 0}
-    duration: 0
-  - type: 0
-    flashColor: {r: 0, g: 0, b: 0, a: 0}
-    duration: 0
-  - type: 0
-    flashColor: {r: 0, g: 0, b: 0, a: 0}
-    duration: 0
-  - type: 0
-    flashColor: {r: 0, g: 0, b: 0, a: 0}
-    duration: 0
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
@@ -1357,11 +1975,11 @@ MonoBehaviour:
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
   - type: 1
-    flashColor: {r: 0.13536847, g: 0.56301594, b: 0.735849, a: 1}
+    flashColor: {r: 0.25663045, g: 0.745283, b: 0.5130302, a: 1}
     duration: 0.4
-  - type: 0
-    flashColor: {r: 0, g: 0, b: 0, a: 0}
-    duration: 0
+  - type: 1
+    flashColor: {r: 0.25663045, g: 0.745283, b: 0.5130302, a: 1}
+    duration: 0.4
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
@@ -1398,6 +2016,24 @@ MonoBehaviour:
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
+  - type: 1
+    flashColor: {r: 0.22841759, g: 0.58700293, b: 0.8207547, a: 1}
+    duration: 0.4
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
@@ -1431,15 +2067,51 @@ MonoBehaviour:
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
-  - type: 0
-    flashColor: {r: 0, g: 0, b: 0, a: 0}
-    duration: 0
-  - type: 0
-    flashColor: {r: 0, g: 0, b: 0, a: 0}
-    duration: 0
   - type: 1
-    flashColor: {r: 0.13536847, g: 0.56301594, b: 0.735849, a: 1}
+    flashColor: {r: 0.22841759, g: 0.58700293, b: 0.8207547, a: 1}
     duration: 0.4
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
+  - type: 0
+    flashColor: {r: 0, g: 0, b: 0, a: 0}
+    duration: 0
   - type: 0
     flashColor: {r: 0, g: 0, b: 0, a: 0}
     duration: 0
@@ -1496,7 +2168,7 @@ MonoBehaviour:
       y: 10
       width: 7
       height: 4
-    startHeight: 6
+    startHeight: 12
     loopLengthSteps: 4
     blockColors:
       useBaseColor: 1
@@ -1507,7 +2179,7 @@ MonoBehaviour:
       y: 5
       width: 7
       height: 5
-    startHeight: 5
+    startHeight: 10
     loopLengthSteps: 8
     blockColors:
       useBaseColor: 1
@@ -1518,7 +2190,7 @@ MonoBehaviour:
       y: 0
       width: 7
       height: 5
-    startHeight: 4
+    startHeight: 8
     loopLengthSteps: 8
     blockColors:
       useBaseColor: 1
@@ -1529,7 +2201,7 @@ MonoBehaviour:
       y: 0
       width: 6
       height: 7
-    startHeight: 3
+    startHeight: 6
     loopLengthSteps: 16
     blockColors:
       useBaseColor: 1
@@ -1540,8 +2212,19 @@ MonoBehaviour:
       y: 7
       width: 6
       height: 7
-    startHeight: 4
+    startHeight: 7
     loopLengthSteps: 16
     blockColors:
       useBaseColor: 1
-      baseColor: {r: 0.4666667, g: 0.4666667, b: 0.4666667, a: 1}
+      baseColor: {r: 0.47058824, g: 0.47058824, b: 0.47058824, a: 1}
+  - subLevelName: Level 1-6
+    area:
+      x: 13
+      y: 0
+      width: 6
+      height: 14
+    startHeight: 4
+    loopLengthSteps: 0
+    blockColors:
+      useBaseColor: 1
+      baseColor: {r: 0.47058824, g: 0.47058824, b: 0.47058824, a: 1}
