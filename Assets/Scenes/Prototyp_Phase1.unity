@@ -292,6 +292,7 @@ MonoBehaviour:
   padding: 1
   transitionDuration: 1.1
   forwardClearance: 2000
+  followMarble: 0
   followOrthographicSize: 3
   followSmoothTime: 0.3
   freeCamDragThresholdPixels: 8
@@ -468,6 +469,85 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 832575517}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1101085462
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1101085465}
+  - component: {fileID: 1101085464}
+  - component: {fileID: 1101085463}
+  m_Layer: 0
+  m_Name: Environment
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1101085463
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1101085462}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85af4033767e16048afc7e4409a52546, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MarbleOrchestra.Grid.GroundIsland
+  grid: {fileID: 0}
+  terrain: {fileID: 0}
+  marginCells: 2
+  cornerRadiusCells: 0.9
+  thickness: 1.2
+  topY: -0.01
+  cornerSegments: 8
+  topColor: {r: 0.94, g: 0.84, b: 0.66, a: 1}
+  sideColor: {r: 0.66, g: 0.46, b: 0.32, a: 1}
+--- !u!114 &1101085464
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1101085462}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7541b201a795d104baf0ac24e38222c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MarbleOrchestra.Grid.SkyBackground
+  targetCamera: {fileID: 0}
+  marbleController: {fileID: 0}
+  style: 4
+  cycleStyleKey: 22
+  seed: 7
+  skyTop: {r: 0.42, g: 0.7, b: 0.96, a: 1}
+  skyBottom: {r: 0.8, g: 0.92, b: 1, a: 1}
+  cloudColor: {r: 1, g: 1, b: 1, a: 1}
+  cloudShade: {r: 0.78, g: 0.88, b: 0.98, a: 1}
+  outlineColor: {r: 0.3, g: 0.52, b: 0.82, a: 1}
+  showInPlanningView: 1
+  fadeDuration: 1.1
+  driftSpeed: 0.004
+--- !u!4 &1101085465
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1101085462}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -723,6 +803,14 @@ MonoBehaviour:
   readyColor: {r: 0.35, g: 0.9, b: 0.45, a: 1}
   notReadyColor: {r: 0.85, g: 0.85, b: 0.85, a: 0.6}
   playingColor: {r: 0.95, g: 0.8, b: 0.3, a: 1}
+  playCaption: Bahn testen
+  pauseCaption: Bahn planen
+  connectText: Verbinde Start und Ziel, um die Bahn zu testen.
+  trackReadyText: Verbindung steht! Du kannst die Bahn jetzt testen.
+  completePlanningText: Level abgeschlossen. Du kannst die Bahn jetzt testen.
+  completePlayingText: Level abgeschlossen. Nicer Track
+  statusFontSize: 36
+  popDuration: 0.35
 --- !u!114 &1612605620
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -911,8 +999,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MarbleOrchestra.Grid.FreeCameraReturnButtonUI
   cameraModeTransition: {fileID: 330585549}
   marbleController: {fileID: 1612605612}
-  levelTitleFontSize: 48
-  levelTitleGapAboveBorder: 20
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -926,3 +1012,4 @@ SceneRoots:
   - {fileID: 1700000021}
   - {fileID: 1700000031}
   - {fileID: 1700000041}
+  - {fileID: 1101085465}

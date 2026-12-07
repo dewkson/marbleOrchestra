@@ -11,7 +11,9 @@ namespace MarbleOrchestra.Grid
     /// Placement: centered at the top, below the status field
     /// (GameViewLayout.ProgressTopY); while shown, the reserved top band
     /// grows by the row (GameViewLayout.SubLevelProgressVisible), so
-    /// CameraFitter keeps the grid clear of it. Too many tiles for the
+    /// CameraFitter keeps the grid clear of it. While the status field is
+    /// hidden (play mode without a hint), the row glides up into its place
+    /// (GameViewLayout.ProgressTopYCurrent). Too many tiles for the
     /// screen width shrink the whole row.
     /// Each tile is a button: a click jumps straight to that SubLevel, as
     /// far as it's unlocked (MarbleController.CanJumpToSubLevel /
@@ -50,6 +52,8 @@ namespace MarbleOrchestra.Grid
 
         [Tooltip("Duration of the pop-in when a SubLevel gets solved, in seconds.")]
         [SerializeField, Min(0.01f)] private float popDuration = 0.4f;
+        [Tooltip("How quickly the row glides up/down when the status field above it hides/shows.")]
+        [SerializeField, Min(0.1f)] private float glideSpeed = 10f;
 
         private static readonly Color PlaceholderSolved = new Color(0.35f, 0.9f, 0.45f);
         private static readonly Color PlaceholderUnsolved = new Color(0.8f, 0.8f, 0.8f);
@@ -58,6 +62,7 @@ namespace MarbleOrchestra.Grid
         private PathGrid grid;
         private CanvasScaler canvasScaler;
         private RectTransform rowRect;
+        private float rowTopY = float.NaN; // smoothed - see UpdatePlacement
 
         private LevelData builtLevel;
         private int builtCount = -1;
@@ -150,7 +155,10 @@ namespace MarbleOrchestra.Grid
             float maxWidth = GameViewLayout.ReferenceWidth - 2f * GameViewLayout.EdgeMargin;
             float scale = rowWidth > maxWidth ? maxWidth / rowWidth : 1f;
 
-            rowRect.anchoredPosition = new Vector2(0f, -GameViewLayout.ProgressTopY);
+            // Glide (instead of jump) when the status field appears/vanishes.
+            float target = GameViewLayout.ProgressTopYCurrent;
+            rowTopY = float.IsNaN(rowTopY) ? target : Mathf.Lerp(rowTopY, target, 1f - Mathf.Exp(-glideSpeed * Time.unscaledDeltaTime));
+            rowRect.anchoredPosition = new Vector2(0f, -rowTopY);
             rowRect.sizeDelta = new Vector2(rowWidth, size);
             rowRect.localScale = Vector3.one * scale;
         }

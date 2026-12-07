@@ -221,6 +221,10 @@ namespace MarbleOrchestra.Grid
             cam = GetComponent<Camera>();
             GameViewLayout.ApplyTo(cam); // full screen, the UI floats on top (see GameViewLayout)
             if (GetComponent<GameViewLayoutSwitcher>() == null) gameObject.AddComponent<GameViewLayoutSwitcher>();
+            // Sky + ground island (see 0075): normally on their own scene
+            // object ("Environment"); only added here if the scene has none.
+            if (FindAnyObjectByType<SkyBackground>() == null) gameObject.AddComponent<SkyBackground>();
+            if (FindAnyObjectByType<GroundIsland>() == null) gameObject.AddComponent<GroundIsland>();
             if (marbleController == null) marbleController = FindAnyObjectByType<MarbleController>();
             if (terrain == null) terrain = FindAnyObjectByType<TrackBlockSpawner>();
             if (cameraFitter == null) cameraFitter = GetComponent<CameraFitter>();

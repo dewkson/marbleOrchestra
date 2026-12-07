@@ -13,7 +13,22 @@ namespace MarbleOrchestra.Grid
         private const int Size = 128;
         private const int RoundSize = 256;
 
-        private static Sprite disc, ring, play, pause, skipNext, skipPrev;
+        private static Sprite disc, ring, play, pause, skipNext, skipPrev, roundedRect;
+
+        /// Corner radius of RoundedRect in texture pixels - set
+        /// Image.pixelsPerUnitMultiplier = RoundedRectRadiusPixels / wantedRadius
+        /// (sprite at 100 ppu = canvas units) for any corner radius.
+        public const float RoundedRectRadiusPixels = 60f;
+
+        /// Rounded rectangle for 9-sliced backgrounds (Image.type = Sliced).
+        public static Sprite RoundedRect => roundedRect ??= Build(Size, (u, v) =>
+        {
+            float r = RoundedRectRadiusPixels / Size;
+            float qx = Mathf.Abs(u - 0.5f) - (0.5f - r);
+            float qy = Mathf.Abs(v - 0.5f) - (0.5f - r);
+            float outside = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f);
+            return r - outside; // outside = distance to the inner, shrunk rectangle
+        }, border: Size / 2f - 1f);
 
         /// Filled circle (round button background).
         public static Sprite Disc => disc ??= Build(RoundSize, (u, v) => 0.5f - Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f)));
@@ -70,7 +85,7 @@ namespace MarbleOrchestra.Grid
         }
 
         /// signedDistance(u, v): positive inside the shape, in UV units.
-        private static Sprite Build(int size, Func<float, float, float> signedDistance)
+        private static Sprite Build(int size, Func<float, float, float> signedDistance, float border = 0f)
         {
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             Color32[] pixels = new Color32[size * size];
@@ -83,7 +98,7 @@ namespace MarbleOrchestra.Grid
             }
             tex.SetPixels32(pixels);
             tex.Apply(); // stays readable, so Image.alphaHitTestMinimumThreshold works on it
-            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, border > 0f ? SpriteMeshType.FullRect : SpriteMeshType.Tight, Vector4.one * border);
         }
     }
 }

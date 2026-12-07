@@ -49,17 +49,34 @@ namespace MarbleOrchestra.Grid
         public const float ControlsBottomMargin = 40f;
         public const float PlayButtonDiameter = 195f;
         public const float SkipButtonDiameter = 135f;
-        public const float SkipButtonGap = 75f; // between the play button and a skip button
+        public const float SkipButtonGap = 24f; // between the play button and a skip button
         public const float CaptionHeight = 54f;
         public const float CaptionGap = 9f;
+        // Shared rounded panel behind buttons + caption: inner padding,
+        // and its corner radius - concentric with the skip buttons' outer
+        // edge, so the corners follow the round buttons.
+        public const float ControlsPanelPadding = 24f;
+        public const float ControlsPanelCornerRadius = SkipButtonDiameter / 2f + ControlsPanelPadding;
+        public const float ControlsPanelMinWidth = 320f; // room for the caption when there are no skip buttons
 
         /// Distance of the status field's top edge from the screen top.
         public static float StatusTopY => SafeTopRef + StatusTopMargin;
         /// Distance of the player controls' bottom edge from the screen bottom.
         public static float ControlsBottomY => SafeBottomRef + ControlsBottomMargin;
 
-        /// Distance of the SubLevel progress tiles' top edge from the screen top.
+        /// Distance of the SubLevel progress tiles' top edge from the screen
+        /// top, below the status field. Also what the reserved top band
+        /// (TopReservedRef) is based on, whether the status is shown or not,
+        /// so the camera framing never jumps with it.
         public static float ProgressTopY => StatusTopY + StatusHeight + ProgressGap;
+
+        /// Set by PlaybackHintUI: whether the status field is currently shown
+        /// (while playing it is hidden unless the level is complete).
+        public static bool StatusVisible { get; set; } = true;
+
+        /// Where the progress tiles actually go: below the status field, or
+        /// moved up into its place while it is hidden.
+        public static float ProgressTopYCurrent => StatusVisible ? ProgressTopY : StatusTopY;
 
         /// Set by SubLevelProgressUI while its tiles are shown - the
         /// reserved top band then grows by their row.
@@ -70,9 +87,9 @@ namespace MarbleOrchestra.Grid
         public static float TopReservedRef => SubLevelProgressVisible
             ? ProgressTopY + ProgressTileSize + 12f
             : StatusTopY + StatusHeight + 12f;
-        /// Distance of the player controls' top edge (top of the play
-        /// button) from the screen bottom.
-        public static float ControlsTopY => ControlsBottomY + CaptionHeight + CaptionGap + PlayButtonDiameter;
+        /// Distance of the player controls' top edge (top of their shared
+        /// panel) from the screen bottom.
+        public static float ControlsTopY => ControlsBottomY + 2f * ControlsPanelPadding + CaptionHeight + CaptionGap + PlayButtonDiameter;
         public static float BottomReservedRef => ControlsTopY + 20f;
 
 #if UNITY_WEBGL && !UNITY_EDITOR

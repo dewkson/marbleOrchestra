@@ -15,6 +15,8 @@ namespace MarbleOrchestra.Grid
     ///   switch SubLevels (MarbleController.PressPreviousSubLevel /
     ///   PressNextSubLevel). The skip buttons only exist in levels with
     ///   several SubLevels and are dimmed while there is nowhere to go.
+    ///   Buttons and caption sit together on one rounded panel, which
+    ///   shrinks to the play button when there are no skip buttons.
     /// - Top center (below a notch, see GameViewLayout.SafeTopRef): a status
     ///   text field - how to proceed while planning,
     ///   and the winning message (see 0070) once every SubLevel has a valid
@@ -46,11 +48,13 @@ namespace MarbleOrchestra.Grid
 
         private static readonly Color ButtonFill = new Color(0.12f, 0.12f, 0.14f, 0.92f);
         private static readonly Color StatusFill = new Color(0.1f, 0.1f, 0.12f, 0.85f);
+        private static readonly Color PanelFill = new Color(0.06f, 0.06f, 0.08f, 0.72f);
 
         private PathGrid grid;
         private CanvasScaler canvasScaler;
 
         private RectTransform controlsRect;
+        private RectTransform panelRect;
         private RoundButton playButton, prevButton, nextButton;
         private Text caption;
 
@@ -132,6 +136,7 @@ namespace MarbleOrchestra.Grid
             bool show = grid != null && grid.SubLevelCount > 1;
             prevButton.SetActive(show);
             nextButton.SetActive(show);
+            UpdatePanel(show);
             if (!show) return;
 
             prevButton.SetUsable(marbleController.PreviousSubLevelTarget >= 0);
@@ -149,6 +154,7 @@ namespace MarbleOrchestra.Grid
 
             bool show = !string.IsNullOrEmpty(text);
             if (statusRect.gameObject.activeSelf != show) statusRect.gameObject.SetActive(show);
+            GameViewLayout.StatusVisible = show; // SubLevelProgressUI moves its tiles up into the free spot
 
             if (text != shownStatus)
             {
@@ -206,7 +212,8 @@ namespace MarbleOrchestra.Grid
         }
 
         /// Player controls, anchored at the bottom center. The container's
-        /// origin is the bottom of the caption; the buttons sit above it.
+        /// origin is the bottom of the shared panel; the caption sits one
+        /// panel padding above it, the buttons above the caption.
         private void BuildControls(Transform parent)
         {
             GameObject controlsGO = new GameObject("PlayerControls", typeof(RectTransform));
@@ -215,7 +222,22 @@ namespace MarbleOrchestra.Grid
             controlsRect.anchorMin = controlsRect.anchorMax = controlsRect.pivot = new Vector2(0.5f, 0f);
             controlsRect.sizeDelta = Vector2.zero;
 
-            float buttonsCenterY = GameViewLayout.CaptionHeight + GameViewLayout.CaptionGap + GameViewLayout.PlayButtonDiameter / 2f;
+            // Shared panel first, so it draws behind buttons and caption.
+            // Takes presses (raycastTarget) so a tap between the buttons
+            // never reaches the grid/camera underneath.
+            GameObject panelGO = new GameObject("ControlsPanel", typeof(RectTransform));
+            panelGO.transform.SetParent(controlsRect, false);
+            panelRect = (RectTransform)panelGO.transform;
+            panelRect.anchorMin = panelRect.anchorMax = panelRect.pivot = new Vector2(0.5f, 0f);
+            panelRect.anchoredPosition = Vector2.zero;
+            Image panel = panelGO.AddComponent<Image>();
+            panel.sprite = UISprites.RoundedRect;
+            panel.type = Image.Type.Sliced;
+            panel.color = PanelFill;
+            UpdatePanel(false);
+
+            float pad = GameViewLayout.ControlsPanelPadding;
+            float buttonsCenterY = pad + GameViewLayout.CaptionHeight + GameViewLayout.CaptionGap + GameViewLayout.PlayButtonDiameter / 2f;
             float skipX = GameViewLayout.PlayButtonDiameter / 2f + GameViewLayout.SkipButtonGap + GameViewLayout.SkipButtonDiameter / 2f;
 
             playButton = CreateRoundButton(controlsRect, "PlayPauseButton", GameViewLayout.PlayButtonDiameter, new Vector2(0f, buttonsCenterY), 0.42f, () => marbleController.TogglePlay());
@@ -238,8 +260,26 @@ namespace MarbleOrchestra.Grid
             RectTransform captionRect = (RectTransform)captionGO.transform;
             captionRect.anchorMin = captionRect.anchorMax = new Vector2(0.5f, 0f);
             captionRect.pivot = new Vector2(0.5f, 0f);
-            captionRect.anchoredPosition = Vector2.zero;
+            captionRect.anchoredPosition = new Vector2(0f, pad);
             captionRect.sizeDelta = new Vector2(600f, GameViewLayout.CaptionHeight);
+        }
+
+        /// Panel size: around all three buttons, or just the play button
+        /// (at least ControlsPanelMinWidth wide, for the caption). The
+        /// corner radius is capped at half the panel's smaller side.
+        private void UpdatePanel(bool withSkipButtons)
+        {
+            float pad = GameViewLayout.ControlsPanelPadding;
+            float height = 2f * pad + GameViewLayout.CaptionHeight + GameViewLayout.CaptionGap + GameViewLayout.PlayButtonDiameter;
+            float width = withSkipButtons
+                ? GameViewLayout.PlayButtonDiameter + 2f * (GameViewLayout.SkipButtonGap + GameViewLayout.SkipButtonDiameter + pad)
+                : Mathf.Max(GameViewLayout.ControlsPanelMinWidth, GameViewLayout.PlayButtonDiameter + 2f * pad);
+            Vector2 size = new Vector2(width, height);
+            if (panelRect.sizeDelta == size) return;
+
+            panelRect.sizeDelta = size;
+            float radius = Mathf.Min(GameViewLayout.ControlsPanelCornerRadius, width / 2f, height / 2f);
+            ((Image)panelRect.GetComponent<Image>()).pixelsPerUnitMultiplier = UISprites.RoundedRectRadiusPixels / radius;
         }
 
         private RoundButton CreateRoundButton(Transform parent, string name, float diameter, Vector2 center, float iconFraction, UnityEngine.Events.UnityAction onClick)
