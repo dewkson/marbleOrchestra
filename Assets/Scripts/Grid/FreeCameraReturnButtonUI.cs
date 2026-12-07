@@ -13,8 +13,8 @@ namespace MarbleOrchestra.Grid
     /// - Track switching (previous/next track, auto-cycle) in the
     ///   bottom-right corner while playing with more than one track in the
     ///   active SubLevel (see 0057).
-    /// - The name of the SubLevel in focus, centered below the status field
-    ///   at the top (see PlaybackHintUI).
+    /// There is no SubLevel name on screen (anymore, see 0073) - the
+    /// SubLevel progress tiles at the top show where the player is.
     /// SubLevel switching lives in PlaybackHintUI's player controls.
     /// Builds its own Canvas/Buttons at runtime - no scene/prefab setup
     /// needed. A clickable uGUI Button needs an EventSystem with an input
@@ -28,7 +28,6 @@ namespace MarbleOrchestra.Grid
     {
         [SerializeField] private CameraModeTransition cameraModeTransition;
         [SerializeField] private MarbleController marbleController;
-        [SerializeField] private int levelTitleFontSize = 44;
 
         private const float M = GameViewLayout.EdgeMargin;
         private const float TrackButtonHeight = 52f;
@@ -41,17 +40,10 @@ namespace MarbleOrchestra.Grid
         private RectTransform trackPanelRect;
         private Text autoCycleText;
 
-        private PathGrid grid;
-
-        // Name of the level/SubLevel on screen (see UpdateLevelTitle).
-        private RectTransform levelTitleRect;
-        private Text levelTitleText;
-
         private void Awake()
         {
             if (cameraModeTransition == null) cameraModeTransition = FindAnyObjectByType<CameraModeTransition>();
             if (marbleController == null) marbleController = FindAnyObjectByType<MarbleController>();
-            grid = FindAnyObjectByType<PathGrid>(FindObjectsInactive.Include); // inactive while playing (see MarbleController.PlayRoutine)
 
             EnsureEventSystem();
             BuildUI();
@@ -65,8 +57,6 @@ namespace MarbleOrchestra.Grid
             bool tracksVisible = IsTrackPanelVisible(cameraModeTransition, marbleController);
             if (trackPanelGO.activeSelf != tracksVisible) trackPanelGO.SetActive(tracksVisible);
             if (tracksVisible) autoCycleText.text = AutoLabel(cameraModeTransition.AutoCycleTracks);
-
-            UpdateLevelTitle();
         }
 
         /// Track switching (see 0057) while playing with more than one
@@ -75,23 +65,6 @@ namespace MarbleOrchestra.Grid
         public static bool IsTrackPanelVisible(CameraModeTransition cameraModeTransition, MarbleController marbleController) =>
             cameraModeTransition != null && marbleController != null
             && marbleController.IsPlaying && cameraModeTransition.TrackCount > 1;
-
-        /// Name of the SubLevel in focus (the edited one, while playing the
-        /// one the camera follows) as named in the level editor, as plain
-        /// text centered below the status field.
-        private void UpdateLevelTitle()
-        {
-            string title = grid != null && marbleController != null ? grid.GetSubLevelName(marbleController.ViewedSubLevelIndex) : string.Empty;
-            bool show = !string.IsNullOrEmpty(title);
-            if (levelTitleRect.gameObject.activeSelf != show) levelTitleRect.gameObject.SetActive(show);
-            if (!show) return;
-
-            if (levelTitleText.text != title) levelTitleText.text = title;
-            if (levelTitleText.fontSize != levelTitleFontSize) levelTitleText.fontSize = levelTitleFontSize;
-
-            levelTitleRect.anchoredPosition = new Vector2(0f, -GameViewLayout.LevelTitleTopY);
-            levelTitleRect.sizeDelta = new Vector2(levelTitleText.preferredWidth + 2f * M, GameViewLayout.LevelTitleHeight);
-        }
 
         private static void EnsureEventSystem()
         {
@@ -135,29 +108,6 @@ namespace MarbleOrchestra.Grid
             CreateButton(trackPanelRect, "AutoCycleButton", AutoLabel(false), Vector2.zero, new Vector2(TrackPanelWidth, TrackButtonHeight), () => cameraModeTransition?.ToggleAutoCycleTracks(), out autoCycleText);
             trackPanelGO.SetActive(false);
 
-            // SubLevel name as plain text below the status field.
-            GameObject titleGO = new GameObject("LevelTitle", typeof(RectTransform));
-            titleGO.transform.SetParent(canvasGO.transform, false);
-            levelTitleRect = (RectTransform)titleGO.transform;
-            levelTitleRect.anchorMin = levelTitleRect.anchorMax = levelTitleRect.pivot = new Vector2(0.5f, 1f);
-
-            GameObject titleLabelGO = new GameObject("Label", typeof(RectTransform));
-            titleLabelGO.transform.SetParent(titleGO.transform, false);
-            levelTitleText = titleLabelGO.AddComponent<Text>();
-            levelTitleText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            levelTitleText.fontSize = levelTitleFontSize;
-            levelTitleText.alignment = TextAnchor.MiddleCenter;
-            levelTitleText.color = Color.white;
-            levelTitleText.raycastTarget = false;
-            levelTitleText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Shadow titleShadow = titleLabelGO.AddComponent<Shadow>(); // keeps it readable over the level without a background
-            titleShadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
-            titleShadow.effectDistance = new Vector2(2f, -2f);
-            RectTransform titleLabelRect = (RectTransform)titleLabelGO.transform;
-            titleLabelRect.anchorMin = Vector2.zero;
-            titleLabelRect.anchorMax = Vector2.one;
-            titleLabelRect.offsetMin = titleLabelRect.offsetMax = Vector2.zero;
-            titleGO.SetActive(false);
         }
 
         private static string AutoLabel(bool on) => on ? "Auto-Wechsel: an" : "Auto-Wechsel: aus";

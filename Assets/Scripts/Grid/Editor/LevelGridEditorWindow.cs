@@ -468,6 +468,15 @@ namespace MarbleOrchestra.Grid.Editor
                     EditorUtility.SetDirty(level);
                 }
 
+                EditorGUILayout.LabelField(new GUIContent("Icon", "Icon dieses SubLevels (z.B. sein Instrument, siehe 0073) - erscheint im Spiel in der Fortschrittsanzeige: ungelöst in Grautönen, gelöst in voller Farbe."), GUILayout.Width(30));
+                Sprite icon = (Sprite)EditorGUILayout.ObjectField(subLevel.Icon, typeof(Sprite), false, GUILayout.Width(110));
+                if (icon != subLevel.Icon)
+                {
+                    Undo.RecordObject(level, "Set SubLevel Icon");
+                    level.SetSubLevelIcon(i, icon);
+                    EditorUtility.SetDirty(level);
+                }
+
                 GUILayout.FlexibleSpace();
 
                 // Scoped to this SubLevel's own Area only (see

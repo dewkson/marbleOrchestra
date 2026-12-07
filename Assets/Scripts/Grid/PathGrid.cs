@@ -540,6 +540,51 @@ namespace MarbleOrchestra.Grid
             return true;
         }
 
+        /// Godmode (see 0072): rearranges the cards of every SubLevel (or
+        /// the whole grid without SubLevels) into a solved layout found by
+        /// LevelAutoSolver and unlocks every SubLevel, so the level counts
+        /// as complete (MarbleController.IsLevelComplete). The edited
+        /// SubLevel stays the same. Returns true if every area got a track.
+        public bool SolveAllSubLevels()
+        {
+            if (pipes == null || level == null) return false;
+
+            int areaCount = Mathf.Max(1, SubLevelCount);
+            bool allSolved = true;
+            Dictionary<Vector2Int, PathPipe> arrangement = new Dictionary<Vector2Int, PathPipe>();
+
+            for (int i = 0; i < areaCount; i++)
+            {
+                if (!LevelAutoSolver.TrySolve(this, GetSubLevelArea(i), arrangement))
+                {
+                    allSolved = false;
+                    Debug.LogWarning($"PathGrid: Godmode hat für '{GetSubLevelName(i)}' keine Lösung gefunden.");
+                }
+                ApplyArrangement(arrangement);
+            }
+
+            if (SubLevelCount > 0) highestReachedSubLevelIndex = SubLevelCount - 1;
+            UpdateActiveSubLevelVisibility();
+            Revalidate();
+            return allSolved;
+        }
+
+        /// Puts the given card (or null = free 15-Puzzle cell) on each listed
+        /// cell - the cards glide there like after a slide when visible.
+        private void ApplyArrangement(Dictionary<Vector2Int, PathPipe> arrangement)
+        {
+            foreach (KeyValuePair<Vector2Int, PathPipe> entry in arrangement)
+            {
+                Vector2Int cell = entry.Key;
+                PathPipe pipe = entry.Value;
+                pipes[cell.x, cell.y] = pipe;
+                if (pipe == null || pipe.Coord == cell) continue;
+
+                pipe.SetCoord(cell);
+                pipe.SlideTo(CellToLocalPosition(cell), pipe.gameObject.activeInHierarchy ? slideDuration : 0f);
+            }
+        }
+
         public IReadOnlyList<PathValidationResult> Revalidate()
         {
             IReadOnlyList<PathValidationResult> results = PathValidator.EvaluateAll(this);

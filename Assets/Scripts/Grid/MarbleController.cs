@@ -258,6 +258,24 @@ namespace MarbleOrchestra.Grid
         public void PressPreviousSubLevel() => PressSubLevel(PreviousSubLevelTarget);
         public void PressNextSubLevel() => PressSubLevel(NextSubLevelTarget);
 
+        /// Whether a click on this SubLevel's progress tile (see 0073,
+        /// SubLevelProgressUI) may jump straight to it: any unlocked
+        /// SubLevel (CanEditSubLevel - reached before, or the next one once
+        /// the last reached one is solved), while playing also any SubLevel
+        /// with a valid track. Not the one already in focus.
+        public bool CanJumpToSubLevel(int index)
+        {
+            if (grid == null || index < 0 || index >= grid.SubLevelCount || index == ViewedSubLevelIndex) return false;
+            return CanEditSubLevel(index) || (IsPlaying && IsSubLevelValid(index));
+        }
+
+        /// Jumps straight to a SubLevel (progress tile click, see 0073) - same
+        /// handling as the Zurück/Weiter buttons, just any distance.
+        public void PressSubLevelTile(int index)
+        {
+            if (CanJumpToSubLevel(index)) PressSubLevel(index);
+        }
+
         /// A SubLevel button / N / B key. While playing: a SubLevel with a
         /// valid track is simply watched (the guided camera jumps there,
         /// the simulation keeps running); any other one is meant to be
@@ -494,6 +512,24 @@ namespace MarbleOrchestra.Grid
             else cameraFitter?.Fit();
             cameraTransition?.ResyncToPlanPose(); // next 2D->3D swing starts from the new SubLevel's plan pose
             return true;
+        }
+
+        /// Godmode (see 0072, GodModeButtonUI): solves the whole level at
+        /// once - every SubLevel gets a valid track and is unlocked. A
+        /// running simulation goes back to planning first, since the 3D
+        /// blocks were built from the old layout. Returns true if the level
+        /// is complete afterwards.
+        public bool GodModeSolveLevel()
+        {
+            if (grid == null) return false;
+
+            pendingSubLevelTarget = -1;
+            subLevelAnimator?.FinishNow();
+            if (IsPlaying || stopRoutine != null) ResetMarble();
+            else ClearMarbles();
+
+            grid.SolveAllSubLevels();
+            return IsLevelComplete;
         }
 
         /// A running simulation is stopped as before; while already planning

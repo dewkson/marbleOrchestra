@@ -1302,8 +1302,8 @@ MonoBehaviour:
   - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0.4509804, g: 0.3254902, b: 0.2, a: 1}
   - color: {r: 0.69803923, g: 0.30980393, b: 0.05490196, a: 1}
   - color: {r: 0, g: 0, b: 0, a: 0}
@@ -1324,8 +1324,8 @@ MonoBehaviour:
   - color: {r: 0.4509804, g: 0.3254902, b: 0.2, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0.69803923, g: 0.30980393, b: 0.05490196, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
-  - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
+  - color: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0, g: 0, b: 0, a: 0}
   - color: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 1}
   - color: {r: 0.11372549, g: 0.11372549, b: 0.11372549, a: 1}
   - color: {r: 0, g: 0, b: 0, a: 0}
@@ -2173,6 +2173,7 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.4811321, g: 0.4811321, b: 0.4811321, a: 1}
+    icon: {fileID: 21300000, guid: f2634b3a2abd4e0c9fa66ae08a6a6ac6, type: 3}
   - subLevelName: Level 1-2
     area:
       x: 0
@@ -2184,6 +2185,7 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.4784314, g: 0.4784314, b: 0.4784314, a: 1}
+    icon: {fileID: 21300000, guid: d79c054ea4e04862b8f05f0e5f2e6974, type: 3}
   - subLevelName: Level 1-3
     area:
       x: 0
@@ -2195,6 +2197,7 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.47450984, g: 0.47450984, b: 0.47450984, a: 1}
+    icon: {fileID: 21300000, guid: 10134e74e516463683ea040707a4088b, type: 3}
   - subLevelName: Level 1-4
     area:
       x: 7
@@ -2206,6 +2209,7 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.47058827, g: 0.47058827, b: 0.47058827, a: 1}
+    icon: {fileID: 21300000, guid: f2634b3a2abd4e0c9fa66ae08a6a6ac6, type: 3}
   - subLevelName: Level 1-5
     area:
       x: 7
@@ -2217,6 +2221,7 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.47058824, g: 0.47058824, b: 0.47058824, a: 1}
+    icon: {fileID: 21300000, guid: 01830fb87ce34dbc9765bf3df93690ed, type: 3}
   - subLevelName: Level 1-6
     area:
       x: 13
@@ -2228,3 +2233,4 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.47058824, g: 0.47058824, b: 0.47058824, a: 1}
+    icon: {fileID: 21300000, guid: d4ac5f525c244477a8abfa708ed69170, type: 3}

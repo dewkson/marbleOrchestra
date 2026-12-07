@@ -14,7 +14,9 @@ Priorität (Critical → High → Medium → Low) sortiert.
 | ID | Titel | Typ | Priorität | Status | Area | Erstellt |
 |----|-------|-----|-----------|--------|------|----------|
 | 0056 | Kartensystem überarbeiten (weniger ScriptableObjects) | Task | 🟡 Medium | ⚪ Open | Tooling | 2026-09-30 |
-| 0072 | Godmode - Level per Hidden Button automatisch lösen | Feature | 🟡 Medium | ⚪ Open | Tooling | 2026-12-03 |
+| 0074 | Trackblocks visuell aufwerten - abgerundete Kanten und Material | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
+| 0075 | Hintergrund im 3D-Playmodus mit Cartoon-Wolken | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
+| 0076 | 3D-Playmodus startet mit gelöstem Sublevel im Kamerabild | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
 | 0033 | Licht und Schatten optimieren | Idea | 🔵 Low | ⚪ Open | Other | 2026-09-04 |
 | 0036 | Instrumentenreaktionen in 3D mit Partikeleffekt anreichern | Feature | 🔵 Low | ⚪ Open | Gameplay | 2026-09-04 |
 | 0037 | Sound für Murmel-Bewegung einbinden | Feature | 🔵 Low | ⚪ Open | Audio | 2026-09-04 |
@@ -93,4 +95,8 @@ Priorität (Critical → High → Medium → Low) sortiert.
 | 0069 | Instrument-Sprites auf Trigger-Zellen in 2D-Planung | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-11-21 |
 | 0070 | Levelabschluss - Winning Screen nach allen Sublevels | Feature | 🟡 Medium | ✅ Done | UI | 2026-11-24 |
 | 0071 | Farbige Umrandung für Instrumentenfelder | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-11-24 |
-| 0072 | Godmode - Level per Hidden Button automatisch lösen | Feature | 🟡 Medium | ⚪ Open | Tooling | 2026-12-03 |
+| 0072 | Godmode - Level per Hidden Button automatisch lösen | Feature | 🟡 Medium | ✅ Done | Tooling | 2026-12-03 |
+| 0073 | Sublevel-Fortschrittsanzeige mit Instrumenten-Sprites | Feature | 🟡 Medium | ✅ Done | UI | 2026-12-07 |
+| 0074 | Trackblocks visuell aufwerten - abgerundete Kanten und Material | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
+| 0075 | Hintergrund im 3D-Playmodus mit Cartoon-Wolken | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
+| 0076 | 3D-Playmodus startet mit gelöstem Sublevel im Kamerabild | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |

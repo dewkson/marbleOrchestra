@@ -62,7 +62,12 @@ namespace MarbleOrchestra.Grid
         [Tooltip("Optional base color for every 3D TrackBlock in this SubLevel (see 0068) - wins over the cards' own colors, a per-cell Block Color still wins over it. Also the color a Color Flash lerps back to.")]
         [SerializeField] private BlockColorSettings blockColors = new BlockColorSettings();
 
+        [Tooltip("Optional icon of this SubLevel (e.g. its instrument, see 0073) - shown in the in-game progress bar (SubLevelProgressUI): grayscale while unsolved, in full color once solved.")]
+        [SerializeField] private Sprite icon;
+
         public string Name => subLevelName;
+        public Sprite Icon => icon;
+        public void SetIcon(Sprite newIcon) => icon = newIcon;
         public BlockColorSettings BlockColors => blockColors ?? (blockColors = new BlockColorSettings());
         public RectInt Area => area;
         public float StartHeight => startHeight;
@@ -328,6 +333,12 @@ namespace MarbleOrchestra.Grid
         {
             if (index < 0 || index >= subLevels.Count) return;
             subLevels[index].SetLoopLengthSteps(steps);
+        }
+
+        public void SetSubLevelIcon(int index, Sprite icon)
+        {
+            if (index < 0 || index >= subLevels.Count) return;
+            subLevels[index].SetIcon(icon);
         }
 
         /// The Takt a track in this SubLevel loops on: the SubLevel's own

@@ -88,6 +88,8 @@ namespace MarbleOrchestra.Grid
             grid = FindAnyObjectByType<PathGrid>(FindObjectsInactive.Include); // inactive while playing (see MarbleController.PlayRoutine)
             EnsureEventSystem();
             BuildUI();
+            if (GetComponent<GodModeButtonUI>() == null) gameObject.AddComponent<GodModeButtonUI>(); // hidden godmode hotspot (see 0072)
+            if (GetComponent<SubLevelProgressUI>() == null) gameObject.AddComponent<SubLevelProgressUI>(); // SubLevel progress icons (see 0073)
         }
 
         private void Update()

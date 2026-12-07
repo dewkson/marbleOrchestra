@@ -16,9 +16,10 @@ namespace MarbleOrchestra.Grid
     /// <summary>
     /// Shared screen layout. The MainCamera (2D planning / 3D play view)
     /// fills the whole screen; the UI floats on top of it as an overlay:
-    /// a status text field at the top center with the SubLevel name below
-    /// it, and music-player style controls (Zurück / Play-Pause / Weiter)
-    /// at the bottom center (see PlaybackHintUI). Both stay inside the
+    /// a status text field at the top center, the SubLevel progress tiles
+    /// centered below it (see 0073, SubLevelProgressUI), and music-player
+    /// style controls (Zurück /
+    /// Play-Pause / Weiter) at the bottom center (see PlaybackHintUI). Both stay inside the
     /// device's safe area (notch / camera cutout, home indicator). All UI canvases scale with match-width against
     /// <see cref="ReferenceWidth"/> x <see cref="ReferenceHeight"/>, so the
     /// numbers below are canvas reference pixels, not real pixels.
@@ -33,13 +34,15 @@ namespace MarbleOrchestra.Grid
         /// General distance of the overlay UI from the screen edges.
         public const float EdgeMargin = 40f;
 
-        // Top: status text field, the SubLevel name below it. Measured from
-        // the top of the safe area (below a notch / camera cutout).
+        // Top: status text field, the SubLevel progress tiles below it.
+        // Measured from the top of the safe area
+        // (below a notch / camera cutout).
         public const float StatusTopMargin = 30f;
         public const float StatusHeight = 80f;
         public const float StatusMaxWidth = 1100f;
-        public const float LevelTitleGap = 12f;
-        public const float LevelTitleHeight = 56f;
+        public const float ProgressGap = 36f; // between the status field and the progress tiles
+        public const float ProgressTileSize = 88f;
+        public const float ProgressTileSpacing = 14f;
 
         // Bottom: player controls, caption under the play button. Measured
         // from the bottom of the safe area (above a home indicator).
@@ -52,15 +55,25 @@ namespace MarbleOrchestra.Grid
 
         /// Distance of the status field's top edge from the screen top.
         public static float StatusTopY => SafeTopRef + StatusTopMargin;
-        /// Distance of the SubLevel name's top edge from the screen top.
-        public static float LevelTitleTopY => StatusTopY + StatusHeight + LevelTitleGap;
         /// Distance of the player controls' bottom edge from the screen bottom.
         public static float ControlsBottomY => SafeBottomRef + ControlsBottomMargin;
 
+        /// Distance of the SubLevel progress tiles' top edge from the screen top.
+        public static float ProgressTopY => StatusTopY + StatusHeight + ProgressGap;
+
+        /// Set by SubLevelProgressUI while its tiles are shown - the
+        /// reserved top band then grows by their row.
+        public static bool SubLevelProgressVisible { get; set; }
+
         /// Space at the top / bottom of the screen covered by the overlay
         /// UI - CameraFitter keeps the planning grid clear of it.
-        public static float TopReservedRef => LevelTitleTopY + LevelTitleHeight;
-        public static float BottomReservedRef => ControlsBottomY + CaptionHeight + CaptionGap + PlayButtonDiameter + 20f;
+        public static float TopReservedRef => SubLevelProgressVisible
+            ? ProgressTopY + ProgressTileSize + 12f
+            : StatusTopY + StatusHeight + 12f;
+        /// Distance of the player controls' top edge (top of the play
+        /// button) from the screen bottom.
+        public static float ControlsTopY => ControlsBottomY + CaptionHeight + CaptionGap + PlayButtonDiameter;
+        public static float BottomReservedRef => ControlsTopY + 20f;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")]
