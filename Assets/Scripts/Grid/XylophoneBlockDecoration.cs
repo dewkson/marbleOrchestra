@@ -20,7 +20,7 @@ namespace MarbleOrchestra.Grid
     /// shapes (see 0039 follow-ups). The groove geometry itself (a plain,
     /// full-length GrooveBlockProfile running under this bar - see 0052)
     /// is unaffected by this.
-    /// Built the same way as TerrainDecoration/TunnelPortalDecoration: a
+    /// Built the same way as TerrainDecoration/StartGoalDecoration: a
     /// separate child GameObject with its own MeshFilter/MeshRenderer, no
     /// collider, parented to the block.
     /// </summary>

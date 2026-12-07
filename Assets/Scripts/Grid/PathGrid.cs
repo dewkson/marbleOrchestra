@@ -41,6 +41,7 @@ namespace MarbleOrchestra.Grid
         private PipeVisual[,] slotVisuals; // 15-Puzzle only (see 0067): an empty slot under every buildable cell, drawn below the cards so it only shows where a cell is free - no collider
         private SpriteRenderer[,] contentIcons; // instrument icon per content cell (see 0069) - bound to the cell like the content itself, so it stays put while cards swap/slide underneath; no collider
         private GameObject[,] instrumentOutlines; // flash-colored rim per instrument cell (see 0071) - bound to the cell, drawn below the cards; no collider
+        private GameObject[,] instrumentFills; // the outline's center (see 0071/0077) - sunk below the card blocks, only shown on a free cell (UpdateFreeCellVisuals)
         private int activeSubLevelIndex;
         private int highestReachedSubLevelIndex; // stays put when stepping back, so SubLevels already reached keep validating/playing (see IsInUnlockedSubLevel)
 
@@ -209,6 +210,7 @@ namespace MarbleOrchestra.Grid
                     if (slotVisuals != null && slotVisuals[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, slotVisuals[x, y].transform));
                     if (contentIcons != null && contentIcons[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, contentIcons[x, y].transform));
                     if (instrumentOutlines != null && instrumentOutlines[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, instrumentOutlines[x, y].transform));
+                    if (instrumentFills != null && instrumentFills[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, instrumentFills[x, y].transform));
                     if (pipes[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, pipes[x, y].transform));
                 }
             }
@@ -253,10 +255,98 @@ namespace MarbleOrchestra.Grid
                     GameObject outline = instrumentOutlines != null ? instrumentOutlines[x, y] : null;
                     if (outline != null) outline.SetActive(active);
 
+                    GameObject fill = instrumentFills != null ? instrumentFills[x, y] : null;
+                    if (fill != null) fill.SetActive(active);
+
                     PathPipe pipe = pipes[x, y];
                     if (pipe == null) continue;
                     pipe.gameObject.SetActive(active);
                 }
+            }
+
+            UpdateFreeCellVisuals();
+        }
+
+        /// The empty 15-Puzzle slot and an instrument cell's colored center
+        /// only show on a free cell of the active SubLevel (see 0077):
+        /// both lie below the card blocks, but a block's groove dips deeper
+        /// than they do, so a card lying on them wouldn't cover them
+        /// completely. Runs after every visibility change and every move
+        /// (Revalidate).
+        private void UpdateFreeCellVisuals()
+        {
+            if (pipes == null) return;
+
+            for (int y = 0; y < Height; y++)
+            {
+                for (int x = 0; x < Width; x++)
+                {
+                    // Other SubLevels keep what UpdateActiveSubLevelVisibility
+                    // (or a running SubLevelSwitchAnimator) gave them.
+                    if (!IsInActiveSubLevel(new Vector2Int(x, y))) continue;
+                    bool show = pipes[x, y] == null;
+
+                    PipeVisual slotVisual = slotVisuals != null ? slotVisuals[x, y] : null;
+                    if (slotVisual != null) slotVisual.gameObject.SetActive(show);
+
+                    GameObject fill = instrumentFills != null ? instrumentFills[x, y] : null;
+                    if (fill != null) fill.SetActive(show);
+                }
+            }
+        }
+
+        /// A blocked cell's 2D stand-in, if this cell is blocked - see
+        /// PlanningCardBlocks/0077, which puts a card block below it.
+        public PipeVisual GetBlockedVisual(Vector2Int coord)
+        {
+            return IsInBounds(coord) && blockedVisuals != null ? blockedVisuals[coord.x, coord.y] : null;
+        }
+
+        private readonly List<KeyValuePair<SpriteRenderer, Color>> fadedSprites = new List<KeyValuePair<SpriteRenderer, Color>>();
+        private readonly List<KeyValuePair<TextMesh, Color>> fadedTexts = new List<KeyValuePair<TextMesh, Color>>();
+        private bool overlayFaded;
+
+        /// Fades every sprite and label of the planning view - frames,
+        /// Start/Ziel labels, instrument icons and outlines - to `alpha`
+        /// times its own color (see 0077: they fade out while the card
+        /// blocks below turn into the growing 3D track). The colors are
+        /// remembered on the first call below 1 and restored exactly by a
+        /// call with 1, so nothing may recolor them in between - only used
+        /// while Play has the editing locked.
+        public void SetOverlayFade(float alpha)
+        {
+            alpha = Mathf.Clamp01(alpha);
+
+            if (!overlayFaded)
+            {
+                if (alpha >= 1f) return;
+                overlayFaded = true;
+                fadedSprites.Clear();
+                fadedTexts.Clear();
+                foreach (SpriteRenderer sprite in GetComponentsInChildren<SpriteRenderer>(true)) fadedSprites.Add(new KeyValuePair<SpriteRenderer, Color>(sprite, sprite.color));
+                foreach (TextMesh text in GetComponentsInChildren<TextMesh>(true)) fadedTexts.Add(new KeyValuePair<TextMesh, Color>(text, text.color));
+            }
+
+            foreach (KeyValuePair<SpriteRenderer, Color> entry in fadedSprites)
+            {
+                if (entry.Key == null) continue;
+                Color color = entry.Value;
+                color.a *= alpha;
+                entry.Key.color = color;
+            }
+            foreach (KeyValuePair<TextMesh, Color> entry in fadedTexts)
+            {
+                if (entry.Key == null) continue;
+                Color color = entry.Value;
+                color.a *= alpha;
+                entry.Key.color = color;
+            }
+
+            if (alpha >= 1f)
+            {
+                overlayFaded = false;
+                fadedSprites.Clear();
+                fadedTexts.Clear();
             }
         }
 
@@ -282,6 +372,7 @@ namespace MarbleOrchestra.Grid
             slotVisuals = new PipeVisual[Width, Height];
             contentIcons = new SpriteRenderer[Width, Height];
             instrumentOutlines = new GameObject[Width, Height];
+            instrumentFills = new GameObject[Width, Height];
             bool fifteenPuzzle = IsFifteenPuzzle;
 
             for (int y = 0; y < Height; y++)
@@ -307,6 +398,7 @@ namespace MarbleOrchestra.Grid
                     if (contents[x, y] != null && effect != null && CellVisualEffect.IsColorFlash(effect.Type))
                     {
                         instrumentOutlines[x, y] = CreateInstrumentOutline(new Vector2Int(x, y), effect.FlashColor);
+                        instrumentFills[x, y] = CreateInstrumentFill(new Vector2Int(x, y), effect.FlashColor);
                     }
                     PipeDefinition definition = index < levelData.Pipes.Count ? levelData.Pipes[index] : null;
 
@@ -618,6 +710,7 @@ namespace MarbleOrchestra.Grid
             }
 
             UpdateContentIconCoverage();
+            UpdateFreeCellVisuals();
             return results;
         }
 
@@ -700,7 +793,8 @@ namespace MarbleOrchestra.Grid
             GameObject go = new GameObject($"ContentIcon_{coord.x}_{coord.y}");
             go.transform.SetParent(transform, false);
             Vector2 offset = contentIconOffset * cardScale;
-            go.transform.localPosition = CellToLocalPosition(coord) + new Vector3(offset.x, offset.y, 0f);
+            // Floats with the card sprites above the card blocks (see 0077).
+            go.transform.localPosition = CellToLocalPosition(coord) + new Vector3(offset.x, offset.y, -PipeVisual.OverlayLift * cardScale);
 
             Vector2 size = icon.bounds.size;
             float target = cardScale * contentIconScale;
@@ -721,24 +815,63 @@ namespace MarbleOrchestra.Grid
         /// covering card lets it show through its transparent frame
         /// (cardFrameAlpha). Drawn below every card renderer, so a dragged
         /// or covering card never gets painted over.
+        /// Since 0077 the card face is a 3D card block, which a full square
+        /// floating above it would paint over - so this is a ring from the
+        /// outer edge in the gap down to the inner edge of the card frame,
+        /// floating with the card sprites (PipeVisual.OverlayLift). The
+        /// center lives on separately (CreateInstrumentFill) for a free cell.
         private GameObject CreateInstrumentOutline(Vector2Int coord, Color flashColor)
         {
             GameObject go = new GameObject($"InstrumentOutline_{coord.x}_{coord.y}");
             go.transform.SetParent(transform, false);
-            go.transform.localPosition = CellToLocalPosition(coord);
+            go.transform.localPosition = CellToLocalPosition(coord) + new Vector3(0f, 0f, -PipeVisual.OverlayLift * cardScale);
+            go.transform.localScale = Vector3.one * cardScale;
 
-            // Keep the square inside its own cell, never overlapping a neighbour's.
-            float maxOutset = Mathf.Max(0f, (cellSize / cardScale - 1f) * 0.5f);
-            float size = 1f + 2f * Mathf.Min(instrumentOutlineOutset, maxOutset);
-            Color color = flashColor;
-            color.a = 1f;
+            float inner = 1f - 2f * (level != null ? level.CardBorderThickness : 0f);
+            SpriteRenderer[] strips = new SpriteRenderer[4];
+            PipeVisual.BuildRing(go.transform, "Rim", PipeVisual.GetPixelSprite(), instrumentOutlineSortingOrder, strips);
+            PipeVisual.LayoutRing(strips, InstrumentOutlineSize, inner);
+
+            Color color = OpaqueFlashColor(flashColor);
+            foreach (SpriteRenderer strip in strips) strip.color = color;
+            return go;
+        }
+
+        /// The center of an instrument cell's colored square (see 0071): a
+        /// free cell (15-Puzzle) still shows fully colored, as before 0077.
+        /// Sunk below the card blocks like the empty slot it lies on, and
+        /// only shown while the cell is free (UpdateFreeCellVisuals).
+        private GameObject CreateInstrumentFill(Vector2Int coord, Color flashColor)
+        {
+            GameObject go = new GameObject($"InstrumentFill_{coord.x}_{coord.y}");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = CellToLocalPosition(coord) + new Vector3(0f, 0f, PipeVisual.SlotDepth * cardScale);
 
             SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = PipeVisual.GetPixelSprite();
-            renderer.color = color;
+            renderer.color = OpaqueFlashColor(flashColor);
             renderer.sortingOrder = instrumentOutlineSortingOrder;
-            go.transform.localScale = new Vector3(size * cardScale, size * cardScale, 1f);
+            float size = InstrumentOutlineSize * cardScale;
+            go.transform.localScale = new Vector3(size, size, 1f);
             return go;
+        }
+
+        /// Outer edge length of an instrument cell's colored square, in
+        /// card sizes - reaching into the gap between cells, but never into
+        /// a neighbour's cell.
+        private float InstrumentOutlineSize
+        {
+            get
+            {
+                float maxOutset = Mathf.Max(0f, (cellSize / cardScale - 1f) * 0.5f);
+                return 1f + 2f * Mathf.Min(instrumentOutlineOutset, maxOutset);
+            }
+        }
+
+        private static Color OpaqueFlashColor(Color flashColor)
+        {
+            flashColor.a = 1f;
+            return flashColor;
         }
 
         private PathPipe CreatePipe(Vector2Int coord, PipeDefinition definition)

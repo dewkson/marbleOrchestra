@@ -648,7 +648,27 @@ namespace MarbleOrchestra.Grid
         {
             CacheComponents();
             if (material == null) return;
-            meshRenderer.sharedMaterials = new[] { material, grooveMaterial != null ? grooveMaterial : material };
+            Material groove = grooveMaterial != null ? grooveMaterial : material;
+            meshRenderer.sharedMaterials = flatShaded
+                ? new[] { FlatShading.GetFlat(material), FlatShading.GetFlat(groove) }
+                : new[] { material, groove };
+        }
+
+        private bool flatShaded;
+
+        /// Renders with FlatShading's light-independent copies of Material/
+        /// GrooveMaterial instead of the originals (see 0077) - kept across
+        /// every Rebuild, which reassigns the materials. Material and
+        /// GrooveMaterial themselves stay the originals.
+        public bool FlatShaded
+        {
+            get => flatShaded;
+            set
+            {
+                if (flatShaded == value) return;
+                flatShaded = value;
+                ApplyMaterial();
+            }
         }
 
         /// Yaw only - rotates the whole block around the vertical axis so

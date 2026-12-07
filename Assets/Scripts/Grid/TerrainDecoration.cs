@@ -21,6 +21,10 @@ namespace MarbleOrchestra.Grid
     /// </summary>
     public static class TerrainDecoration
     {
+        /// GameObject name of every moss clump - the grow transition (see
+        /// TrackBlockSpawner.GrowToGameplay/0077) finds and scales them by it.
+        public const string ClumpName = "MossClump";
+
         private const int MaxPlacementAttempts = 20; // per clump - see SpawnClump
 
         private static Mesh clumpMesh;
@@ -109,7 +113,7 @@ namespace MarbleOrchestra.Grid
 
         private static void CreateClump(TrackBlock block, Vector3 position, float radius, float squash, TerrainDecorationSettings settings)
         {
-            GameObject clump = new GameObject("MossClump");
+            GameObject clump = new GameObject(ClumpName);
             clump.transform.SetParent(block.transform, false);
             clump.transform.localPosition = position;
             clump.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);

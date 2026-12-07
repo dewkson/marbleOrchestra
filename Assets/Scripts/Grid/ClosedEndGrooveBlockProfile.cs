@@ -14,8 +14,8 @@ namespace MarbleOrchestra.Grid
         /// railExtension: how far past the block's center (into the closed
         /// half) the groove keeps going before the wall seals it - 0 means
         /// exactly at the center. TrackBlockSpawner sets this to reach just
-        /// past where a TunnelPortalDecoration's dark interior starts, so
-        /// the groove visibly runs into the tunnel instead of dead-ending
+        /// under the Start/Goal hole (see StartGoalDecoration), so
+        /// the groove visibly runs into them instead of dead-ending
         /// right at its mouth.
         public ClosedEndGrooveBlockProfile(float grooveRadius, float sideWidth, int arcSegments, bool closedAtEntry, float railExtension = 0f)
             : base(grooveRadius, sideWidth, arcSegments)

@@ -5,13 +5,9 @@ namespace MarbleOrchestra.Grid
     /// <summary>
     /// The plain case (see IMarbleTrace/0038): the marble rolls in a
     /// straight line, at a steady pace, from one local point to another
-    /// over this block's own beat. Used for every straight-through block,
-    /// and - with a shortened range - for Start/Goal, whose groove is
-    /// sealed part way through (see ClosedEndGrooveBlockProfile.WallZ) so
-    /// the marble appears at / vanishes into that wall inside the tunnel
-    /// portal's mouth instead of at the block's own outer edge. Those two
-    /// cover less ground in their beat than a full block, i.e. the marble
-    /// is simply slower there - the beat itself stays the same.
+    /// over this block's own beat. Used for every straight-through block
+    /// (Start and Goal have their own, see StartHoleMarbleTrace and
+    /// GoalHoleMarbleTrace/0078).
     /// </summary>
     public class StraightMarbleTrace : IMarbleTrace
     {

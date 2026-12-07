@@ -97,3 +97,5 @@ Priorität (Critical → High → Medium → Low) sortiert.
 | 0074 | Trackblocks visuell aufwerten - abgerundete Kanten und Material | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-12-07 |
 | 0075 | Hintergrund im 3D-Playmodus mit Cartoon-Wolken | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-12-07 |
 | 0076 | 3D-Playmodus startet mit gelöstem Sublevel im Kamerabild | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-12-07 |
+| 0077 | 2D-Karten als flache 3D-Trackblocks in der Planung | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-12-07 |
+| 0078 | Start und Ziel auch von oben erkennbar | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-12-07 |

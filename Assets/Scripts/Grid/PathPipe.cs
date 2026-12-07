@@ -16,6 +16,10 @@ namespace MarbleOrchestra.Grid
 
         private PipeVisual visual;
 
+        /// This card's drawn parts - see PlanningCardBlocks/0077, which
+        /// switches it to the card block face.
+        public PipeVisual Visual => visual != null ? visual : visual = GetComponent<PipeVisual>();
+
         private bool sliding;
         private Vector3 slideFrom;
         private Vector3 slideTo;

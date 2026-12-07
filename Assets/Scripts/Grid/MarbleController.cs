@@ -49,6 +49,9 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private float physicsGoalRadius = 0.25f; // horizontal distance to Goal at which a physics marble counts as arrived
         [SerializeField] private float physicsTimeoutMultiplier = 4f; // safety margin over the kinematic duration before a stuck physics marble is force-ended
 
+        [Tooltip("Sekunden, in denen Rahmen, Labels und Instrument-Icons der 2D-Planung beim Wechsel in den Play-Modus ausblenden (see 0077).")]
+        [SerializeField, Min(0f)] private float overlayFadeDuration = 0.25f;
+
         [Tooltip("Look of the 3D marble (see 0061). Empty = built-in walnut.")]
         [SerializeField] private MarbleDesign marbleDesign;
 
@@ -388,16 +391,6 @@ namespace MarbleOrchestra.Grid
         /// reached its own shape yet.
         private IEnumerator PlayRoutine()
         {
-            // Hide the 2D planning grid the moment Play is committed to,
-            // in step with CameraModeTransition already starting to swing
-            // away from the top-down pose - otherwise Start/Goal (and every
-            // other pipe) keep showing through in the 3D view underneath
-            // the growing track (see 0048). Disabling the GameObject only
-            // stops rendering/Update/input - PathGrid's own data (LastValidations,
-            // CellToLocalPosition, ...) stays fully readable while inactive,
-            // which TrackBlockSpawner/this routine still rely on below.
-            if (grid != null) grid.gameObject.SetActive(false);
-
             // Builds the 3D blocks synchronously right here, before
             // anything below reads them - see TrackBlockSpawner.RebuildNow
             // - so the 3D representation only ever exists from this exact
@@ -405,7 +398,34 @@ namespace MarbleOrchestra.Grid
             // follow-up).
             terrain?.RebuildNow();
 
-            if (terrain != null) yield return StartCoroutine(terrain.GrowToGameplay());
+            // The planning view's card blocks (see 0077) look exactly like
+            // the 3D blocks at their flat start - same shape, same flat
+            // shading - so swapping one for the other in this very frame
+            // can't be seen: the cards simply start to grow. StartCoroutine
+            // runs GrowToGameplay's flat setup synchronously, i.e. also in
+            // this frame.
+            terrain?.SetPlanningCardsVisible(false);
+            Coroutine grow = terrain != null ? StartCoroutine(terrain.GrowToGameplay()) : null;
+
+            // Frames, labels and instrument icons fade out over the first
+            // moment of the growth instead of vanishing in one frame. Then
+            // the whole 2D grid is hidden - otherwise Start/Goal (and every
+            // other pipe) keep showing through in the 3D view (see 0048).
+            // Disabling the GameObject only stops rendering/Update/input -
+            // PathGrid's own data (LastValidations, CellToLocalPosition,
+            // ...) stays fully readable while inactive, which
+            // TrackBlockSpawner/this routine still rely on below.
+            if (grid != null)
+            {
+                for (float t = 0f; t < overlayFadeDuration; t += Time.deltaTime)
+                {
+                    grid.SetOverlayFade(1f - t / overlayFadeDuration);
+                    yield return null;
+                }
+                HidePlanningGrid();
+            }
+
+            if (grow != null) yield return grow;
 
             ClearMarbles();
             activeRunCount = 0;
@@ -435,12 +455,18 @@ namespace MarbleOrchestra.Grid
         /// 0047 follow-up).
         public void Stop()
         {
+            bool wasPlaying = IsPlaying;
             AdoptViewedSubLevel();
             StopAllCoroutines(); // also cancels PlayRoutine/GrowToGameplay if Stop() lands mid-animation
             starting = false;
             activeRunCount = 0;
             stopRoutine = null;
             viewedSubLevelIndex = -1;
+
+            // Stop() may land in the middle of PlayRoutine's overlay fade -
+            // the grid must not stay visible, half-faded, above the
+            // sinking blocks.
+            if (wasPlaying) HidePlanningGrid();
 
             // Sink the blocks while CameraModeTransition swings back to
             // top-down, and only then tear them down and show the 2D grid
@@ -474,7 +500,18 @@ namespace MarbleOrchestra.Grid
         {
             stopRoutine = null;
             terrain?.ClearAll();
+            FlatShading.SetLitBlend(0f); // already there after ShrinkToFlat - not when it was skipped
+            terrain?.SetPlanningCardsVisible(true); // the flat card blocks take over from the sunk 3D blocks, which look identical by now (see 0077)
             if (grid != null) grid.gameObject.SetActive(true);
+        }
+
+        /// Hides the 2D planning grid, its sprites restored to full
+        /// opacity for the next time it shows (see PathGrid.SetOverlayFade).
+        private void HidePlanningGrid()
+        {
+            if (grid == null) return;
+            grid.SetOverlayFade(1f);
+            grid.gameObject.SetActive(false);
         }
 
         public void ResetMarble()

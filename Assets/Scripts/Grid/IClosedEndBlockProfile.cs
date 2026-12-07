@@ -23,10 +23,8 @@ namespace MarbleOrchestra.Grid
         /// -size.y/2..+size.y/2) where the groove/flat transition sits.
         /// Normally a bit past the block's center, into the closed half -
         /// see ClosedEndGrooveBlockProfile's railExtension - so the groove
-        /// visibly reaches into a nearby tunnel-portal decoration (see
-        /// TunnelPortalDecoration) instead of dead-ending right at its
-        /// frame, which would leave a visible strip of plain ground
-        /// showing through the tunnel mouth.
+        /// visibly reaches under the Start/Goal hole (see
+        /// StartGoalDecoration) instead of dead-ending in front of it.
         float WallZ { get; }
     }
 }

@@ -73,6 +73,8 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private float startHeight = 1f; // world/spawner-local Y of the groove floor at Start's own entry point - the baseline the whole height chain hangs from (see 0039); only used as a fallback for a cell that belongs to no SubLevel at all - each SubLevel has its own configurable StartHeight instead (see ResolveStartHeight/0047 follow-up)
         [SerializeField] private float minBlockHeight = 0.05f; // safety floor for TrackBlock.Height, so a long chain of Trigger falls can never shrink a block to a degenerate/near-zero or negative thickness
         [SerializeField] private float flatStartHeight = 0.1f; // world/spawner-local Y every block's own top surface starts at for the 2D->3D grow transition (see 0048, simplified scope) - should roughly match the 2D PathGrid's own scene height so the 3D track visually rises from about where the flat 2D view left off
+        [Tooltip("Körperdicke der flachen Kartenblöcke in der 2D-Planung (see 0077) - von oben sieht man nur die Oberseite, sie muss nur tiefer als die Rille sein.")]
+        [SerializeField] private float cardBlockHeight = 0.3f;
         [SerializeField] private float growDuration = 1.1f; // seconds the grow-to-gameplay lerp takes - matches CameraModeTransition's own transitionDuration default so the height animation and the camera's 2D->isometric swing read as one synchronized moment, even though the two aren't code-coupled
         [SerializeField, Range(0f, 15f)] private float normalInclinationDegrees = 3f; // continuous downhill slope every straight Normal block's own surface has, in its travel direction - see 0039 follow-up. Curved Normal blocks stay flat (0) - a sloped curve is out of scope for now, see TrackBlock.SetCurve/0040
         [SerializeField, Range(0.05f, 0.9f)] private float triggerFallBeatFraction = 0.5f; // how much of a Trigger block's own beat the marble's fall onto its pad takes - the SAME for every Trigger block regardless of FallHeight, so all notes sound at the same phase and the music stays on the grid (see TriggerFallMarbleTrace/0038)
@@ -87,7 +89,9 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private float triggerBounceHeight = 0.06f; // pads only (showInstrumentPads): how high the marble hops off a Trigger block's pad before dropping into the groove; 0 = no bounce, it just drops on
         [SerializeField] private Color terrainColor = new Color(0.30f, 0.45f, 0.20f); // grass/moss green - the "Default" biome's first look (see 0032)
         [SerializeField] private Color grooveColor = new Color(0.40f, 0.27f, 0.15f); // earthy brown for the rollable groove itself, distinct from the grass shoulders (see 0032)
-        [SerializeField] private Color tunnelColor = new Color(0.05f, 0.05f, 0.06f); // near-black interior of the Start/Goal tunnel portal (see TunnelPortalDecoration)
+        [SerializeField] private Color tunnelColor = new Color(0.05f, 0.05f, 0.06f); // near-black inside of the Start hole (see StartGoalDecoration)
+        [Tooltip("Farbe des Rands um Start- und Zielloch (see 0078) - hell, damit er sich von oben deutlich von den Blöcken abhebt.")]
+        [SerializeField] private Color startGoalAccentColor = new Color(0.95f, 0.93f, 0.88f);
         [SerializeField] private TerrainDecorationSettings terrainDecorationSettings; // moss-clump count/size/color/clustering - see TerrainDecoration.Scatter; null falls back to TerrainDecorationSettings.Default
         [SerializeField, Range(0, 20)] private int fillerSmoothingIterations = 8; // see 0047 follow-up/SmoothFillerHeights - softens sharp local steps (e.g. right beside a Trigger's own big FallHeight drop) left over from SolveFillerHeights' per-axis rules; 0 disables smoothing entirely
         [SerializeField, Range(0f, 1f)] private float fillerSmoothingStrength = 0.5f; // how far each smoothing iteration nudges a filler cell toward its neighbours' average - 0 disables smoothing, 1 snaps straight to it (can oscillate); actual track cell heights are never touched by this
@@ -105,6 +109,9 @@ namespace MarbleOrchestra.Grid
         private Material sharedMaterial;
         private Material sharedGrooveMaterial;
         private Material sharedTunnelMaterial;
+        private Material sharedAccentMaterial; // lip around the Start/Goal hole - see 0078
+        private Material sharedCheckerMaterial; // checkered Goal hole - see 0078
+        private float marbleRadius;
         private readonly Dictionary<Color, Material> overrideMaterialCache = new Dictionary<Color, Material>(); // one shared Material per distinct override color (see 0050/ResolveBlockMaterial), so cells sharing the same override still batch together instead of getting one Material instance each
         private readonly Dictionary<(Material, Color), Material> tintedMaterialCache = new Dictionary<(Material, Color), Material>(); // one tinted copy per (Visuals-tab material, color) pair - see ResolveBlockMaterial/0074
 
@@ -133,19 +140,36 @@ namespace MarbleOrchestra.Grid
             if (grid == null) grid = FindAnyObjectByType<PathGrid>();
             if (marbleController == null) marbleController = FindAnyObjectByType<MarbleController>();
 
-            float marbleRadius = marbleController != null ? marbleController.MarbleRadius3D : 0.1f;
+            marbleRadius = marbleController != null ? marbleController.MarbleRadius3D : 0.1f;
             if (grooveRadius <= 0f) grooveRadius = marbleRadius * 1.15f;
             grooveRadius = Mathf.Min(grooveRadius, grid.CellSize * 0.5f); // leaves room for a non-negative shoulder, see SideWidth
 
             sharedMaterial = CreateMaterial(terrainColor);
             sharedGrooveMaterial = CreateMaterial(grooveColor);
             sharedTunnelMaterial = CreateMaterial(tunnelColor);
+            sharedAccentMaterial = CreateMaterial(startGoalAccentColor);
+            sharedCheckerMaterial = CreateMaterial(Color.white);
+            sharedCheckerMaterial.mainTexture = CreateCheckerTexture();
 
             // Visuals-tab effects (see 0068) need a central player that
             // knows the spawned blocks - lives next to this spawner, so no
             // scene has to be set up for it.
             if (!TryGetComponent(out BlockVisualEffectSystem visualEffects)) visualEffects = gameObject.AddComponent<BlockVisualEffectSystem>();
             visualEffects.Init(this, grid);
+
+            // The planning view's card blocks (see 0077) are built by this
+            // spawner too, so they come out exactly like the 3D blocks.
+            if (!TryGetComponent(out planningCards)) planningCards = gameObject.AddComponent<PlanningCardBlocks>();
+            planningCards.Init(this, grid);
+        }
+
+        private PlanningCardBlocks planningCards;
+
+        /// Shows or hides every card block of the 2D planning view (see
+        /// 0077) - hidden the moment Play swaps them for the real blocks.
+        public void SetPlanningCardsVisible(bool visible)
+        {
+            if (planningCards != null) planningCards.SetVisible(visible);
         }
 
         /// Builds (or refreshes) the whole 3D visualization - every
@@ -183,16 +207,27 @@ namespace MarbleOrchestra.Grid
         /// the final track (see MarbleController.Play) - the blocks it
         /// finds already reflect their true target shape/height, this only
         /// re-animates their starting position.
+        /// Since 0077 the blocks also start out looking exactly like the
+        /// planning view's card blocks - flat shaded (see FlatShading), no
+        /// moss - so the swap from the cards to these blocks can't be seen;
+        /// light and shadow then fade in and the moss grows while the
+        /// blocks rise. The synchronous part up to the first yield (snap
+        /// flat, flat look) runs inside StartCoroutine itself, i.e. in the
+        /// same frame MarbleController hides the card blocks.
         public IEnumerator GrowToGameplay()
         {
             List<TrackBlock> blocks = CollectAllBlocks();
+            List<KeyValuePair<Transform, Vector3>> moss = CollectMoss(blocks);
 
             foreach (TrackBlock block in blocks)
             {
                 Vector3 p = block.transform.localPosition;
                 p.y = flatStartHeight;
                 block.transform.localPosition = p;
+                FlatShading.ApplyFlat(block.gameObject, castShadows: true);
             }
+            FlatShading.SetLitBlend(0f);
+            ScaleMoss(moss, 0f);
 
             float elapsed = 0f;
             while (elapsed < growDuration)
@@ -206,6 +241,8 @@ namespace MarbleOrchestra.Grid
                     p.y = Mathf.Lerp(flatStartHeight, block.Height, f);
                     block.transform.localPosition = p;
                 }
+                FlatShading.SetLitBlend(f);
+                ScaleMoss(moss, f);
 
                 yield return null;
             }
@@ -215,16 +252,38 @@ namespace MarbleOrchestra.Grid
                 Vector3 p = block.transform.localPosition;
                 p.y = block.Height;
                 block.transform.localPosition = p;
+                FlatShading.ApplyLit(block.gameObject);
             }
+            FlatShading.SetLitBlend(1f);
+            ScaleMoss(moss, 1f);
         }
 
         /// Reverse of GrowToGameplay: every block sinks from its current
         /// height back to the flat starting surface, so leaving 3D reads as
         /// the track folding back into the 2D plan while the camera swings
-        /// to top-down, instead of the blocks vanishing in one frame.
+        /// to top-down, instead of the blocks vanishing in one frame. Light
+        /// fades out and the moss shrinks away on the way down (see 0077),
+        /// so the blocks end up looking exactly like the planning view's
+        /// card blocks that replace them. Starts from wherever an
+        /// interrupted GrowToGameplay left the light.
         public IEnumerator ShrinkToFlat()
         {
             List<TrackBlock> blocks = CollectAllBlocks();
+            List<KeyValuePair<Transform, Vector3>> moss = CollectMoss(blocks);
+            float startBlend = FlatShading.LitBlend;
+
+            foreach (TrackBlock block in blocks)
+            {
+                // A running Visuals-tab flash (see 0068) overrides the base
+                // color via a property block - it would undo the flat look.
+                if (block.TryGetComponent(out MeshRenderer renderer))
+                {
+                    if (emptyProperties == null) emptyProperties = new MaterialPropertyBlock();
+                    renderer.SetPropertyBlock(emptyProperties, 0);
+                }
+                FlatShading.ApplyFlat(block.gameObject, castShadows: true);
+            }
+            FlatShading.SetLitBlend(startBlend);
 
             float elapsed = 0f;
             while (elapsed < growDuration)
@@ -239,8 +298,36 @@ namespace MarbleOrchestra.Grid
                     p.y = Mathf.Lerp(block.Height, flatStartHeight, f);
                     block.transform.localPosition = p;
                 }
+                FlatShading.SetLitBlend(Mathf.Lerp(startBlend, 0f, f));
+                ScaleMoss(moss, 1f - f);
 
                 yield return null;
+            }
+
+            FlatShading.SetLitBlend(0f);
+        }
+
+        private MaterialPropertyBlock emptyProperties;
+
+        /// Every moss clump on these blocks with its current scale.
+        private static List<KeyValuePair<Transform, Vector3>> CollectMoss(List<TrackBlock> blocks)
+        {
+            List<KeyValuePair<Transform, Vector3>> result = new List<KeyValuePair<Transform, Vector3>>();
+            foreach (TrackBlock block in blocks)
+            {
+                foreach (Transform child in block.transform)
+                {
+                    if (child.name == TerrainDecoration.ClumpName) result.Add(new KeyValuePair<Transform, Vector3>(child, child.localScale));
+                }
+            }
+            return result;
+        }
+
+        private static void ScaleMoss(List<KeyValuePair<Transform, Vector3>> moss, float factor)
+        {
+            foreach (KeyValuePair<Transform, Vector3> clump in moss)
+            {
+                if (clump.Key != null) clump.Key.localScale = clump.Value * factor;
             }
         }
 
@@ -497,9 +584,11 @@ namespace MarbleOrchestra.Grid
             switch (type)
             {
                 case BlockType.Start:
-                    return StraightMarbleTrace.BetweenZ(block, -railExtension, halfLength);
+                    // Up out of the block through the Start hole (see 0078).
+                    return new StartHoleMarbleTrace(block, StartGoalDecoration.StartHoleZ(railExtension, HoleRadius), marbleRadius * 3f);
                 case BlockType.Goal:
-                    return StraightMarbleTrace.BetweenZ(block, -halfLength, railExtension);
+                    // Into the Goal hole (see 0078), deep enough to vanish under its disc.
+                    return new GoalHoleMarbleTrace(block, StartGoalDecoration.GoalHoleZ(railExtension, HoleRadius), marbleRadius * 3f);
                 default:
                     return StraightMarbleTrace.BetweenZ(block, -halfLength, halfLength);
             }
@@ -743,6 +832,77 @@ namespace MarbleOrchestra.Grid
         /// for any pipe whose extra openings its own path doesn't use.
         private void BuildPreviewBlock(Vector2Int cell, PipeDefinition definition, float height, Vector2 blockSize)
         {
+            float clampedHeight = Mathf.Max(height, minBlockHeight);
+
+            TrackBlock block = Instantiate(trackBlockPrefab, previewRoot.transform);
+            block.name = $"Preview_{cell.x}_{cell.y}";
+
+            Vector3 cellPos = grid.CellToLocalPosition(cell);
+            block.transform.localPosition = new Vector3(cellPos.x, clampedHeight, cellPos.y);
+
+            if (!ConfigureCardShape(block, cell, definition, clampedHeight, blockSize, out bool isStartOrGoal))
+            {
+                Destroy(block.gameObject);
+                return;
+            }
+
+            // Deliberately plain terrain decoration even on a Trigger
+            // content cell - the Xylophone pad/fall-trace wiring belongs to
+            // a real, playable block (see BuildTrack); showing it here would
+            // suggest this cell already reacts to the marble, which it
+            // doesn't yet.
+            if (!isStartOrGoal) TerrainDecoration.Scatter(block, cell, BlockDefinition.DefaultBiome, grooveRadius, SideWidth, blockSize, terrainDecorationSettings);
+        }
+
+        /// The card block of the 2D planning view (see 0077): a flat
+        /// TrackBlock below a card (or a blocked cell's stand-in), parented
+        /// to `host` so it moves, hides and animates with it. Built exactly
+        /// like the 3D block that replaces it at Play - the preview shape
+        /// of the card's own openings (see BuildPreviewBlock) with its
+        /// Start/Goal tunnel, or a plain filler block for an empty card or
+        /// a blocked cell - only without moss, flat shaded (FlatShading)
+        /// and without a collider (GridInputHandler raycasts the card's own
+        /// BoxCollider). Its top sits at the same height as the 3D blocks'
+        /// own flat starting surface (flatStartHeight), in this spawner's
+        /// orientation, so top-down the swap between the two can't be seen.
+        /// definition: null = filler block.
+        public TrackBlock BuildCardBlock(Transform host, Vector2Int cell, PipeDefinition definition)
+        {
+            if (trackBlockPrefab == null || grid == null || host == null) return null;
+
+            GameObject root = new GameObject("CardBlock");
+            root.transform.SetParent(host, false);
+            root.transform.rotation = transform.rotation;
+            float hostScale = host.lossyScale.x;
+            root.transform.localScale = Vector3.one * (Mathf.Abs(hostScale) > 1e-4f ? transform.lossyScale.x / hostScale : 1f);
+            float hostY = transform.InverseTransformPoint(host.position).y;
+            root.transform.position = host.position + transform.TransformVector(new Vector3(0f, flatStartHeight - hostY, 0f));
+
+            Vector2 blockSize = new Vector2(grid.CellSize, grid.CellSize);
+            float height = Mathf.Max(cardBlockHeight, grooveRadius + minBlockHeight); // deeper than the groove, or the mesh breaks
+
+            TrackBlock block = Instantiate(trackBlockPrefab, root.transform);
+            block.name = $"CardBlock_{cell.x}_{cell.y}";
+            block.transform.localPosition = Vector3.zero; // top surface at the root
+
+            bool shaped = definition != null && definition.Connections != Direction.None
+                && ConfigureCardShape(block, cell, definition, height, blockSize, out _);
+            if (!shaped) ConfigureFlatBlock(block, cell, height, blockSize);
+
+            if (block.TryGetComponent(out MeshCollider meshCollider)) meshCollider.enabled = false;
+            FlatShading.ApplyFlat(root, castShadows: false);
+            return block;
+        }
+
+        /// Shape, materials and Start/Goal tunnel of a block built from a
+        /// card's own openings - shared by the 3D preview blocks and the
+        /// planning view's card blocks (see BuildCardBlock). False (block
+        /// left untouched) if the card has no opening at all.
+        /// isStartOrGoal: true for Start/Goal, which carry their own decoration (see 0078) instead of
+        /// moss.
+        private bool ConfigureCardShape(TrackBlock block, Vector2Int cell, PipeDefinition definition, float height, Vector2 blockSize, out bool isStartOrGoal)
+        {
+            isStartOrGoal = false;
             Direction firstSide = Direction.None;
             Direction secondSide = Direction.None;
             foreach (Direction dir in DirectionExtensions.All)
@@ -752,7 +912,7 @@ namespace MarbleOrchestra.Grid
                 else if (secondSide == Direction.None) secondSide = dir;
             }
 
-            if (firstSide == Direction.None) return;
+            if (firstSide == Direction.None) return false;
 
             bool isStart = definition.Role == PipeRole.Start;
             bool isGoal = definition.Role == PipeRole.Goal;
@@ -780,18 +940,11 @@ namespace MarbleOrchestra.Grid
             }
 
             bool isTurn = inputDir != outputDir; // Start/Goal never turn - their two directions are equal by construction above
-            float clampedHeight = Mathf.Max(height, minBlockHeight);
 
             // Same reach past the block centre BuildTrack gives a real
             // Start/Goal, so a previewed portal's rail ends exactly where
             // the finished one's does.
             float railExtension = Mathf.Min(grooveRadius * 1.5f, blockSize.y * 0.5f * 0.6f);
-
-            TrackBlock block = Instantiate(trackBlockPrefab, previewRoot.transform);
-            block.name = $"Preview_{cell.x}_{cell.y}";
-
-            Vector3 cellPos = grid.CellToLocalPosition(cell);
-            block.transform.localPosition = new Vector3(cellPos.x, clampedHeight, cellPos.y);
 
             Material blockMaterial = ResolveBlockMaterial(cell);
 
@@ -800,7 +953,7 @@ namespace MarbleOrchestra.Grid
                 : (IBlockProfile)new GrooveBlockProfile(grooveRadius, SideWidth, grooveArcSegments);
             block.EdgeRadius = BlockEdgeRadius;
             block.Size = blockSize;
-            block.Height = clampedHeight;
+            block.Height = height;
             block.Material = blockMaterial;
             block.GrooveMaterial = ResolveGrooveMaterial(cell);
 
@@ -818,22 +971,15 @@ namespace MarbleOrchestra.Grid
             block.TiltDegrees = 0f; // no marble ever rolls here - a sloped preview would read as a real playable surface it isn't
 
             BlockType type = isStart ? BlockType.Start : isGoal ? BlockType.Goal : BlockType.Normal;
-            block.SetDefinition(new BlockDefinition(cell, inputDir, outputDir, clampedHeight, type, 0f, 0f,
+            block.SetDefinition(new BlockDefinition(cell, inputDir, outputDir, height, type, 0f, 0f,
                 TriggerBehavior.None, null, BlockDefinition.DefaultBiome));
 
             if (isStart || isGoal)
             {
-                TunnelPortalDecoration.Build(block, closedAtEntry: isStart, grooveRadius, SideWidth, blockSize, railExtension, blockMaterial, sharedTunnelMaterial);
+                BuildStartGoalDecoration(block, isStart, railExtension);
+                isStartOrGoal = true;
             }
-            else
-            {
-                // Deliberately plain terrain decoration even on a Trigger
-                // content cell - the Xylophone pad/fall-trace wiring
-                // belongs to a real, playable block (see BuildTrack);
-                // showing it here would suggest this cell already reacts
-                // to the marble, which it doesn't yet.
-                TerrainDecoration.Scatter(block, cell, BlockDefinition.DefaultBiome, grooveRadius, SideWidth, blockSize, terrainDecorationSettings);
-            }
+            return true;
         }
 
         private bool FillerInputUnchanged(Dictionary<Vector2Int, float> current)
@@ -1043,25 +1189,61 @@ namespace MarbleOrchestra.Grid
             Vector3 cellPos = grid.CellToLocalPosition(cell);
             block.transform.localPosition = new Vector3(cellPos.x, clampedHeight, cellPos.y);
 
+            ConfigureFlatBlock(block, cell, clampedHeight, blockSize);
+
+            // grooveRadius 0 here (unlike a real track block): a flat
+            // filler has no groove to keep decorations clear of, so they
+            // may as well scatter across its entire top surface.
+            TerrainDecoration.Scatter(block, cell, BlockDefinition.DefaultBiome, 0f, blockSize.x * 0.5f, blockSize, terrainDecorationSettings);
+        }
+
+        /// Shape and material of a flat, groove-less filler block - shared
+        /// by the 3D filler terrain and the planning view's card blocks of
+        /// empty cards and blocked cells (see BuildCardBlock).
+        private void ConfigureFlatBlock(TrackBlock block, Vector2Int cell, float height, Vector2 blockSize)
+        {
             Material blockMaterial = ResolveBlockMaterial(cell);
 
             block.ClearCurve();
             block.Profile = FlatBoxProfile.Instance;
             block.EdgeRadius = BlockEdgeRadius;
             block.Size = blockSize;
-            block.Height = clampedHeight;
+            block.Height = height;
             block.Material = blockMaterial;
             block.GrooveMaterial = blockMaterial; // FlatBoxProfile has no groove segments, so this is never actually sampled
             block.YawDegrees = 0f;
             block.TiltDegrees = 0f;
 
-            block.SetDefinition(new BlockDefinition(cell, Direction.None, Direction.None, clampedHeight,
+            block.SetDefinition(new BlockDefinition(cell, Direction.None, Direction.None, height,
                 BlockType.Filler, 0f, 0f, TriggerBehavior.None, null, BlockDefinition.DefaultBiome));
+        }
 
-            // grooveRadius 0 here (unlike a real track block): a flat
-            // filler has no groove to keep decorations clear of, so they
-            // may as well scatter across its entire top surface.
-            TerrainDecoration.Scatter(block, cell, BlockDefinition.DefaultBiome, 0f, blockSize.x * 0.5f, blockSize, terrainDecorationSettings);
+        /// Start: dark hole the marble comes up through; Goal: checkered
+        /// hole it drops into (see StartGoalDecoration/0078) - same for real
+        /// track blocks, preview blocks and the planning view's card blocks.
+        private void BuildStartGoalDecoration(TrackBlock block, bool isStart, float railExtension)
+        {
+            if (isStart) StartGoalDecoration.BuildStart(block, railExtension, grooveRadius, marbleRadius, sharedTunnelMaterial, sharedAccentMaterial);
+            else StartGoalDecoration.BuildGoal(block, railExtension, grooveRadius, marbleRadius, sharedCheckerMaterial, sharedAccentMaterial);
+        }
+
+        private float HoleRadius => StartGoalDecoration.HoleRadius(grooveRadius, marbleRadius);
+
+        /// 2 x 2 black/white squares, repeated across the Goal hole (see
+        /// StartGoalDecoration's UVs) - point filtered so the squares stay
+        /// crisp.
+        private static Texture2D CreateCheckerTexture()
+        {
+            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+            {
+                name = "GoalFlagChecker",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Repeat
+            };
+            Color dark = new Color(0.08f, 0.08f, 0.08f);
+            texture.SetPixels(new[] { Color.white, dark, dark, Color.white });
+            texture.Apply();
+            return texture;
         }
 
         /// The baseline height a track/filler chain should hang from at
@@ -1103,7 +1285,7 @@ namespace MarbleOrchestra.Grid
 
             // How far the Start/Goal groove reaches past the block's
             // center into its closed half, so it visibly runs into a
-            // TunnelPortalDecoration's mouth instead of dead-ending right
+            // StartGoalDecoration's hole instead of dead-ending right
             // at the frame - clamped well inside the closed half so it
             // never collides with the block's own true edge. Also reused
             // (unrelated to any wall now, see 0052) as the Trigger block's
@@ -1249,7 +1431,7 @@ namespace MarbleOrchestra.Grid
 
                 if (isStart || isGoal)
                 {
-                    TunnelPortalDecoration.Build(block, closedAtEntry: isStart, grooveRadius, SideWidth, blockSize, railExtension, blockMaterial, sharedTunnelMaterial);
+                    BuildStartGoalDecoration(block, isStart, railExtension);
                 }
                 else if (type == BlockType.Trigger && showInstrumentPads)
                 {
@@ -1462,7 +1644,7 @@ namespace MarbleOrchestra.Grid
         /// reused by every other cell with the SAME override color rather
         /// than allocating one Material instance per overridden cell.
         /// Used for the block's own body (BuildTrack/BuildFillerBlock), its
-        /// Start/Goal tunnel wall (TunnelPortalDecoration's terrainMaterial)
+        /// (formerly also the Start/Goal tunnel wall)
         /// and a Trigger block's pad base (XylophoneBlockDecoration) - the
         /// groove and tunnel-interior colors stay global/unoverridden.
         ///
