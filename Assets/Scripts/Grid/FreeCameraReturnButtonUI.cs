@@ -62,9 +62,11 @@ namespace MarbleOrchestra.Grid
         /// Track switching (see 0057) while playing with more than one
         /// track - also in free camera: a click on a track button is the way
         /// back to the guided camera (CameraModeTransition.SwitchTrack).
+        /// Hidden while the guided camera doesn't follow a marble at all
+        /// (see 0076) - there is no single track to switch between then.
         public static bool IsTrackPanelVisible(CameraModeTransition cameraModeTransition, MarbleController marbleController) =>
             cameraModeTransition != null && marbleController != null
-            && marbleController.IsPlaying && cameraModeTransition.TrackCount > 1;
+            && marbleController.IsPlaying && cameraModeTransition.FollowsMarble && cameraModeTransition.TrackCount > 1;
 
         private static void EnsureEventSystem()
         {

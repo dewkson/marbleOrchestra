@@ -3,7 +3,7 @@ id: 0076
 title: 3D-Playmodus startet mit gelöstem Sublevel im Kamerabild
 type: Feature
 priority: Medium
-status: Open
+status: Done
 area: Gameplay
 created: 2026-12-07
 ---
@@ -29,3 +29,8 @@ created: 2026-12-07
 
 ## Notizen
 
+- 2026-12-07: Umgesetzt (noch nicht in Unity getestet, Build per dotnet fehlerfrei).
+  - `CameraModeTransition`: neuer Inspector-Schalter `followMarble`, standardmäßig aus. Ohne Follow hält die Kamera nach der Kamerafahrt das Gesamtbild der Murmelbahn des betrachteten SubLevels (`HoldOverview`). Beim Springen zwischen SubLevels im Playmodus und beim Zurückkehren aus der freien Kamera gleitet sie per SmoothDamp dorthin. Mit `followMarble = true` ist das alte Verhalten aus 0035/0057 wieder da.
+  - Der Bildausschnitt (`TryComputeOverviewPose`) berücksichtigt jetzt wie `CameraFitter` die UI-Bänder oben (Statusfeld, SubLevel-Kacheln) und unten (Player-Controls). Die Bahn wird in den freien Bereich dazwischen eingepasst und dort zentriert, statt teils unter der UI zu liegen.
+  - `TrackBlockSpawner.TryGetTracksWorldBounds`/`TryGetTracksTopHeights` haben einen optionalen SubLevel-Index (Standard: das bearbeitete SubLevel), damit im Playmodus auch ein angesprungenes SubLevel eingerahmt wird.
+  - Das Track-Wechsel-Panel (`FreeCameraReturnButtonUI`) ist ohne Follow ausgeblendet. Damit gibt es, wie bisher schon bei nur einem Track, keinen eigenen Button zurück aus der freien Kamera. Zurück geht es über einen SubLevel-Wechsel oder ein erneutes Starten.

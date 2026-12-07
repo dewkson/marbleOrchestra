@@ -11,10 +11,11 @@ namespace MarbleOrchestra.Grid
     /// isometric-looking view of the spawned 3D TrackBlocks whenever
     /// MarbleController's play state flips (see 0012's SPACE toggle) - so
     /// the 2D-to-3D switch reads as a camera move rather than a hard cut.
-    /// Once that entry transition settles, the camera doesn't stay put: it
-    /// keeps gently re-centering (SmoothDamp, see FollowMarble) on
-    /// MarbleController's currently tracked marble at a closer, dedicated
-    /// zoom than the whole-track framing it arrived at (see 0035).
+    /// Once that entry transition settles, the camera stays on the
+    /// whole-track framing of the watched SubLevel (see 0076, HoldOverview)
+    /// - the marble follow of 0035 (SmoothDamp re-centering on the tracked
+    /// marble at a closer zoom, see FollowMarble) felt too restless and is
+    /// switched off for now via followMarble.
     /// Stays orthographic the whole time; only Transform position/rotation
     /// and Camera.orthographicSize are interpolated. Polls
     /// MarbleController.IsPlaying every frame, matching PlaybackHintUI's
@@ -76,6 +77,8 @@ namespace MarbleOrchestra.Grid
         // a view slab this deep costs none of the depth precision the same
         // range would cost under perspective projection.
         [SerializeField] private float forwardClearance = 2000f;
+        [Tooltip("Follow the marble after the entry transition (see 0035/0057). Off for now (see 0076): the camera holds the whole track of the watched SubLevel instead.")]
+        [SerializeField] private bool followMarble = false;
         [SerializeField] private float followOrthographicSize = 3f; // tighter zoom used once following starts, replacing the whole-track framing
         [SerializeField] private float followSmoothTime = 0.3f; // SmoothDamp time constant - the "sanft" in sanfter Kamera-Follow
 
@@ -152,6 +155,10 @@ namespace MarbleOrchestra.Grid
         private bool hasCycleTarget;
 
         public bool IsFreeCamera => isFreeCamera;
+
+        /// Whether the guided camera follows a single marble (and track
+        /// switching therefore means anything) - see followMarble.
+        public bool FollowsMarble => followMarble;
 
         /// True while the 2D<->3D swing is running - also the very frame
         /// IsPlaying flipped but Update hasn't started the swing yet.
@@ -258,8 +265,15 @@ namespace MarbleOrchestra.Grid
             HandleFreeCameraInput();
             if (!isFreeCamera)
             {
-                if (autoCycleTracks) AdvanceTrackAfterLap();
-                FollowMarble();
+                if (followMarble)
+                {
+                    if (autoCycleTracks) AdvanceTrackAfterLap();
+                    FollowMarble();
+                }
+                else
+                {
+                    HoldOverview();
+                }
             }
         }
 
@@ -375,19 +389,46 @@ namespace MarbleOrchestra.Grid
         /// more, never so little a block gets clipped.
         private CameraPose ComputeIsometricPose(CameraPose fallback)
         {
+            return TryComputeOverviewPose(marbleController.ViewedSubLevelIndex, out CameraPose pose) ? pose : fallback;
+        }
+
+        /// The whole-track framing of one SubLevel (see 0076): every one of
+        /// its blocks fully on screen, and - like CameraFitter's 2D view -
+        /// fitted into the free band between the overlay UI at the top
+        /// (status field, SubLevel tiles) and at the bottom (player
+        /// controls), centered there. The framed point is slid onto the
+        /// blocks' top surface, exactly where StartTransitionTo leaves it,
+        /// so HoldOverview continues seamlessly from the entry transition.
+        private bool TryComputeOverviewPose(int subLevelIndex, out CameraPose pose)
+        {
+            pose = default;
+
             // Final bounds, not the current ones: at this moment the blocks
             // may already have been snapped flat for GrowToGameplay.
-            if (terrain == null || !terrain.TryGetTracksTopHeights(out Bounds bounds, out _)) return fallback;
+            if (terrain == null || !terrain.TryGetTracksTopHeights(out Bounds bounds, out _, subLevelIndex)) return false;
 
             Quaternion rotation = Quaternion.Euler(pitchDegrees, yawDegrees, 0f);
             BoundsCameraMath.Extents extents = BoundsCameraMath.MeasureExtents(bounds, rotation);
 
-            float orthographicSize = Mathf.Max(extents.Up, extents.Right / cam.aspect) + padding;
+            float aspect = (float)cam.pixelWidth / Mathf.Max(1, cam.pixelHeight);
+            float screenHeightRef = Mathf.Max(1f, GameViewLayout.ScreenHeightRef);
+            float topRef = GameViewLayout.TopReservedRef;
+            float bottomRef = GameViewLayout.BottomReservedRef;
+            float freeFraction = Mathf.Max(0.3f, 1f - (topRef + bottomRef) / screenHeightRef);
+
+            float orthographicSize = Mathf.Max((extents.Up + padding) / freeFraction, (extents.Right + padding) / aspect);
             float distance = extents.Forward + forwardClearance;
+
+            // Same shift as CameraFitter: the track sits in the middle of
+            // the free band, (bottom - top) / 2 reference pixels above the
+            // screen center.
+            Vector3 up = rotation * Vector3.up;
+            float shift = (bottomRef - topRef) / screenHeightRef * orthographicSize;
 
             WidenClipRangeFor(extents.Forward);
 
-            return new CameraPose(bounds.center, rotation, orthographicSize, distance);
+            pose = SlideFocusToHeight(new CameraPose(bounds.center - up * shift, rotation, orthographicSize, distance), bounds.max.y);
+            return true;
         }
 
         /// Pushes the far clip plane out far enough that forwardClearance
@@ -441,6 +482,21 @@ namespace MarbleOrchestra.Grid
             float size = Mathf.SmoothDamp(cam.orthographicSize, followOrthographicSize, ref followSizeVelocity, followSmoothTime);
 
             ApplyPose(newFocus, transform.rotation, forwardClearance, size);
+        }
+
+        /// Guided camera without marble follow (see 0076): stays on the
+        /// whole-track framing of the watched SubLevel. Eased with the same
+        /// SmoothDamp as FollowMarble, so a play-mode SubLevel jump or the
+        /// way back from free camera still glides instead of cutting;
+        /// right after the entry transition it is already there.
+        private void HoldOverview()
+        {
+            if (!TryComputeOverviewPose(marbleController.ViewedSubLevelIndex, out CameraPose target)) return;
+
+            Vector3 newFocus = Vector3.SmoothDamp(focus, target.Focus, ref followVelocity, followSmoothTime);
+            float size = Mathf.SmoothDamp(cam.orthographicSize, target.OrthographicSize, ref followSizeVelocity, followSmoothTime);
+
+            ApplyPose(newFocus, target.Rotation, target.Distance, size);
         }
 
         /// Only called once simulating and the entry transition has
@@ -631,10 +687,8 @@ namespace MarbleOrchestra.Grid
         /// active SubLevel - further out there is nothing left to see.
         private float MaxZoomOutSize()
         {
-            if (terrain == null || !terrain.TryGetTracksWorldBounds(out Bounds bounds)) return maxFreeOrthographicSize;
-            BoundsCameraMath.Extents extents = BoundsCameraMath.MeasureExtents(bounds, transform.rotation);
-            float wholeTrack = Mathf.Max(extents.Up, extents.Right / cam.aspect) + padding;
-            return wholeTrack * maxZoomOutFactor;
+            if (!TryComputeOverviewPose(marbleController.ViewedSubLevelIndex, out CameraPose overview)) return maxFreeOrthographicSize;
+            return overview.OrthographicSize * maxZoomOutFactor;
         }
 
         /// Interpolates the FRAMING - the point on screen, the rotation

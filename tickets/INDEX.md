@@ -16,7 +16,6 @@ Priorität (Critical → High → Medium → Low) sortiert.
 | 0056 | Kartensystem überarbeiten (weniger ScriptableObjects) | Task | 🟡 Medium | ⚪ Open | Tooling | 2026-09-30 |
 | 0074 | Trackblocks visuell aufwerten - abgerundete Kanten und Material | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
 | 0075 | Hintergrund im 3D-Playmodus mit Cartoon-Wolken | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
-| 0076 | 3D-Playmodus startet mit gelöstem Sublevel im Kamerabild | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
 | 0033 | Licht und Schatten optimieren | Idea | 🔵 Low | ⚪ Open | Other | 2026-09-04 |
 | 0036 | Instrumentenreaktionen in 3D mit Partikeleffekt anreichern | Feature | 🔵 Low | ⚪ Open | Gameplay | 2026-09-04 |
 | 0037 | Sound für Murmel-Bewegung einbinden | Feature | 🔵 Low | ⚪ Open | Audio | 2026-09-04 |
@@ -99,4 +98,4 @@ Priorität (Critical → High → Medium → Low) sortiert.
 | 0073 | Sublevel-Fortschrittsanzeige mit Instrumenten-Sprites | Feature | 🟡 Medium | ✅ Done | UI | 2026-12-07 |
 | 0074 | Trackblocks visuell aufwerten - abgerundete Kanten und Material | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
 | 0075 | Hintergrund im 3D-Playmodus mit Cartoon-Wolken | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
-| 0076 | 3D-Playmodus startet mit gelöstem Sublevel im Kamerabild | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-07 |
+| 0076 | 3D-Playmodus startet mit gelöstem Sublevel im Kamerabild | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-12-07 |

@@ -1334,14 +1334,16 @@ namespace MarbleOrchestra.Grid
         /// (already reflecting its real position, yaw and staircase
         /// height). False (bounds left at default) if the active
         /// SubLevel's track isn't currently spawned.
-        public bool TryGetTracksWorldBounds(out Bounds bounds)
+        /// subLevelIndex picks another SubLevel than the edited one (e.g.
+        /// the one watched while playing, see 0076); -1 = the active one.
+        public bool TryGetTracksWorldBounds(out Bounds bounds, int subLevelIndex = -1)
         {
             bounds = default;
             bool any = false;
 
             foreach (TrackInstance track in tracks)
             {
-                if (grid != null && !grid.IsInActiveSubLevel(track.Path[0])) continue;
+                if (!IsInSubLevel(track.Path[0], subLevelIndex)) continue;
 
                 foreach (TrackBlock block in track.Blocks)
                 {
@@ -1364,7 +1366,7 @@ namespace MarbleOrchestra.Grid
         /// Y of their top surface while sunk to flatStartHeight.
         /// CameraModeTransition pivots its 2D<->3D swing on exactly that
         /// top surface, so the swing and the block growth stay in step.
-        public bool TryGetTracksTopHeights(out Bounds finalBounds, out float flatTopY)
+        public bool TryGetTracksTopHeights(out Bounds finalBounds, out float flatTopY, int subLevelIndex = -1)
         {
             finalBounds = default;
             flatTopY = 0f;
@@ -1372,7 +1374,7 @@ namespace MarbleOrchestra.Grid
 
             foreach (TrackInstance track in tracks)
             {
-                if (grid != null && !grid.IsInActiveSubLevel(track.Path[0])) continue;
+                if (!IsInSubLevel(track.Path[0], subLevelIndex)) continue;
 
                 foreach (TrackBlock block in track.Blocks)
                 {
@@ -1391,6 +1393,16 @@ namespace MarbleOrchestra.Grid
             }
 
             return any;
+        }
+
+        /// Whether a track starting at this cell belongs to the given
+        /// SubLevel - -1 (or a level without SubLevels) means the one
+        /// being edited (PathGrid.IsInActiveSubLevel).
+        private bool IsInSubLevel(Vector2Int start, int subLevelIndex)
+        {
+            if (grid == null) return true;
+            if (subLevelIndex < 0 || grid.SubLevelCount == 0) return grid.IsInActiveSubLevel(start);
+            return grid.TryGetSubLevelIndexAt(start, out int index) && index == subLevelIndex;
         }
 
         private static Vector3 LocalYToWorld(Transform block, float localDeltaY)
