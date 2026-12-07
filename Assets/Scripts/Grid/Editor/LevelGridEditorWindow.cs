@@ -1163,6 +1163,7 @@ namespace MarbleOrchestra.Grid.Editor
         {
             EditorGUILayout.LabelField("Visuals", EditorStyles.boldLabel);
             DrawInstrumentAnimationToggle();
+            DrawBlockEdgeRadiusField();
 
             EditorGUILayout.Space();
             DrawBaseColorPanel();
@@ -1188,6 +1189,19 @@ namespace MarbleOrchestra.Grid.Editor
             EditorUtility.SetDirty(level);
         }
 
+        /// Rounded top edges of every 3D TrackBlock (see 0074).
+        private void DrawBlockEdgeRadiusField()
+        {
+            float radius = EditorGUILayout.Slider(
+                new GUIContent("Kantenradius", "Rundet die oberen Kanten der 3D-Trackblocks ab (0 = scharfe Kanten). Wird pro Block begrenzt, damit die Rundung nie in die Rille reicht."),
+                level.BlockEdgeRadius, 0f, 0.3f);
+            if (Mathf.Approximately(radius, level.BlockEdgeRadius)) return;
+
+            Undo.RecordObject(level, "Set Block Edge Radius");
+            level.SetBlockEdgeRadius(radius);
+            EditorUtility.SetDirty(level);
+        }
+
         /// Base 3D block color per SubLevel (plus the level-wide one for
         /// cells outside every SubLevel). When set it replaces the cards'
         /// own colors in that area - a card-less cell's own Block Color
@@ -1195,7 +1209,7 @@ namespace MarbleOrchestra.Grid.Editor
         /// color a Color Flash lerps back to.
         private void DrawBaseColorPanel()
         {
-            EditorGUILayout.LabelField(new GUIContent("Basisfarbe Trackblocks", "Ersetzt die Kartenfarben der 3D-Blöcke im jeweiligen Bereich. Eine eigene Block Color einer Zelle ohne Karte hat Vorrang."), EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(new GUIContent("Basisfarbe & Material Trackblocks", "Basisfarbe: ersetzt die Kartenfarben der 3D-Blöcke im jeweiligen Bereich. Eine eigene Block Color einer Zelle ohne Karte hat Vorrang.\nMaterial: ersetzt Farbe/Kartenfarben des Blockkörpers; eine gesetzte Basisfarbe (bzw. Block Color) tönt es ein.\nRille: eigenes Material für die Rille, leer = globale Rillenfarbe."), EditorStyles.boldLabel);
 
             for (int i = 0; i < level.SubLevels.Count; i++)
             {
@@ -1217,6 +1231,21 @@ namespace MarbleOrchestra.Grid.Editor
                 color = EditorGUILayout.ColorField(GUIContent.none, settings.BaseColor, GUILayout.Width(60));
             }
             EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.Space(14);
+            EditorGUILayout.LabelField(new GUIContent("Material", "Material des Blockkörpers (leer = Farbe)"), GUILayout.Width(50));
+            Material material = (Material)EditorGUILayout.ObjectField(settings.Material, typeof(Material), false, GUILayout.MinWidth(60));
+            EditorGUILayout.LabelField(new GUIContent("Rille", "Material der Rille (leer = globale Rillenfarbe)"), GUILayout.Width(32));
+            Material grooveMaterial = (Material)EditorGUILayout.ObjectField(settings.GrooveMaterial, typeof(Material), false, GUILayout.MinWidth(60));
+            EditorGUILayout.EndHorizontal();
+
+            if (material != settings.Material || grooveMaterial != settings.GrooveMaterial)
+            {
+                Undo.RecordObject(level, "Set Block Material");
+                settings.SetMaterials(material, grooveMaterial);
+                EditorUtility.SetDirty(level);
+            }
 
             if (use == settings.UseBaseColor && color == settings.BaseColor) return;
 
@@ -1404,6 +1433,15 @@ namespace MarbleOrchestra.Grid.Editor
 
             Color? baseColor = level.ResolveBlockBaseColor(SubLevelIndexAt(index));
             if (baseColor.HasValue) return baseColor.Value;
+
+            // A Visuals-tab body material replaces the card colors (see
+            // 0074) - show its own color for the preview strip.
+            Material material = level.ResolveBlockSettings(SubLevelIndexAt(index)).Material;
+            if (material != null)
+            {
+                if (material.HasProperty("_BaseColor")) return material.GetColor("_BaseColor");
+                if (material.HasProperty("_Color")) return material.color;
+            }
 
             return hasCard ? level.Pipes[index].BackgroundColor : DefaultTerrainColor;
         }

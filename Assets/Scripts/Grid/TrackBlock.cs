@@ -48,8 +48,26 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private Vector3 curveInVec = Vector3.forward; // horizontal unit vector, travel direction entering - see SetCurve
         [SerializeField] private Vector3 curveOutVec = Vector3.forward; // horizontal unit vector, travel direction exiting - see SetCurve
 
+        [Tooltip("Radius of the rounded top edges (see 0074). 0 = sharp box edges. Clamped per block so it never eats into the groove or the block's own height.")]
+        [SerializeField, Min(0f)] private float edgeRadius;
+
         public Vector2 Size { get => size; set { size = value; Rebuild(); } }
         public float Height { get => height; set { height = value; Rebuild(); } }
+
+        /// Radius of the rounded top edges (see 0074) - the whole top
+        /// perimeter is rounded, the vertical corners stay crisp (mitered).
+        /// 0 = the plain sharp-edged box from before.
+        public float EdgeRadius
+        {
+            get => edgeRadius;
+            set
+            {
+                float clamped = Mathf.Max(0f, value);
+                if (Mathf.Approximately(clamped, edgeRadius)) return;
+                edgeRadius = clamped;
+                Rebuild();
+            }
+        }
 
         public Material Material
         {
@@ -233,6 +251,12 @@ namespace MarbleOrchestra.Grid
             List<Vector3> vertices = new List<Vector3>();
             List<int> mainTriangles = new List<int>();
             List<int> grooveTriangles = new List<int>();
+            List<Vector3> rimLoop = new List<Vector3>(); // the top surface's outer boundary, before the rounding inset - see AppendRimAndWalls
+            List<bool> rimLoopGroove = new List<bool>(); // per rimLoop edge (point i -> i+1): groove material or not
+
+            bool curvedSweep = isCurved && !(profile is IClosedEndBlockProfile);
+            footprintHalfX = curvedSweep ? HalfLength : size.x * 0.5f; // a curved block's footprint is the square of side 2*HalfLength (see BuildCurvedMesh)
+            float radius = ComputeEdgeRadius();
 
             // A curved sweep only ever makes sense for a plain through-
             // rolling groove - an IClosedEndBlockProfile (Start/Goal)
@@ -242,10 +266,18 @@ namespace MarbleOrchestra.Grid
             // plain groove too (see 0052) and DO turn when their path
             // does, taking the curved-mesh path below exactly like a
             // turning Normal block.
-            if (isCurved && !(profile is IClosedEndBlockProfile))
-                BuildCurvedMesh(vertices, mainTriangles, grooveTriangles);
+            if (curvedSweep)
+                BuildCurvedMesh(vertices, mainTriangles, grooveTriangles, rimLoop, rimLoopGroove, radius);
             else
-                BuildStraightMesh(vertices, mainTriangles, grooveTriangles);
+                BuildStraightMesh(vertices, mainTriangles, grooveTriangles, rimLoop, rimLoopGroove, radius);
+
+            AppendRimAndWalls(rimLoop, rimLoopGroove, radius, vertices, mainTriangles, grooveTriangles);
+
+            // The rim inset (InsetTopVertices) and collapsed rails leave
+            // zero-area triangles behind - they'd feed NaN into normals/
+            // tangents, which URP's bloom blows up into bright flashes.
+            RemoveDegenerateTriangles(vertices, mainTriangles);
+            RemoveDegenerateTriangles(vertices, grooveTriangles);
 
             Mesh mesh = new Mesh { name = "TrackBlock" };
             mesh.SetVertices(vertices);
@@ -253,6 +285,11 @@ namespace MarbleOrchestra.Grid
             mesh.SetTriangles(mainTriangles, 0);
             mesh.SetTriangles(grooveTriangles, 1);
             mesh.RecalculateNormals();
+            Vector3[] normals = SanitizeNormals(mesh.normals);
+            mesh.normals = normals;
+            mesh.SetUVs(0, BuildBoxProjectedUVs(vertices, normals));
+            mesh.RecalculateTangents();
+            mesh.tangents = SanitizeTangents(mesh.tangents, normals);
             mesh.RecalculateBounds();
 
             meshFilter.sharedMesh = mesh;
@@ -266,12 +303,19 @@ namespace MarbleOrchestra.Grid
         /// Default sweep: entry (local Z = -HalfLength) straight to exit
         /// (local Z = +HalfLength) - unchanged since before 0040, used for
         /// every block except an actual 90-degree turn (see isCurved).
-        private void BuildStraightMesh(List<Vector3> vertices, List<int> mainTriangles, List<int> grooveTriangles)
+        /// Appends the top surface (inset for the rounded rim, see
+        /// InsetTopVertices) and the flat bottom; the walls and the rounded
+        /// rim come from the boundary loop it hands back (see
+        /// AppendRimAndWalls).
+        private void BuildStraightMesh(List<Vector3> vertices, List<int> mainTriangles, List<int> grooveTriangles,
+            List<Vector3> rimLoop, List<bool> rimLoopGroove, float rimRadius)
         {
             float halfDrop = Drop * 0.5f;
 
             Vector2[] entryCrossSection;
             Vector2[] exitCrossSection;
+            bool entryFlat = false; // closed-end flat half: shoulder material all the way across (see forceShoulderMaterial)
+            bool exitFlat = false;
 
             if (profile is IClosedEndBlockProfile closedEnd)
             {
@@ -289,6 +333,7 @@ namespace MarbleOrchestra.Grid
                 {
                     entryCrossSection = OffsetY(flatShape, halfDrop);
                     exitCrossSection = OffsetY(grooveShape, -halfDrop);
+                    entryFlat = true;
 
                     AppendTopSurface(entryCrossSection, -HalfLength, flatShape, wallZ, vertices, mainTriangles, grooveTriangles, forceShoulderMaterial: true);
                     AppendTopSurface(grooveShape, wallZ, exitCrossSection, HalfLength, vertices, mainTriangles, grooveTriangles);
@@ -298,6 +343,7 @@ namespace MarbleOrchestra.Grid
                 {
                     entryCrossSection = OffsetY(grooveShape, halfDrop);
                     exitCrossSection = OffsetY(flatShape, -halfDrop);
+                    exitFlat = true;
 
                     AppendTopSurface(entryCrossSection, -HalfLength, grooveShape, wallZ, vertices, mainTriangles, grooveTriangles);
                     AppendTopSurface(flatShape, wallZ, exitCrossSection, HalfLength, vertices, mainTriangles, grooveTriangles, forceShoulderMaterial: true);
@@ -312,8 +358,23 @@ namespace MarbleOrchestra.Grid
                 AppendTopSurface(entryCrossSection, -HalfLength, exitCrossSection, HalfLength, vertices, mainTriangles, grooveTriangles);
             }
 
-            AppendSideWalls(entryCrossSection, exitCrossSection, vertices, mainTriangles);
-            AppendEndCaps(entryCrossSection, exitCrossSection, vertices, mainTriangles);
+            InsetTopVertices(vertices, rimRadius);
+
+            // Boundary loop: entry edge left to right, then exit edge right
+            // to left - the two side edges are the implicit closing edges
+            // between them (see AppendRimAndWalls).
+            int n = entryCrossSection.Length;
+            for (int j = 0; j < n; j++)
+            {
+                rimLoop.Add(new Vector3(entryCrossSection[j].x, entryCrossSection[j].y, -HalfLength));
+                rimLoopGroove.Add(j < n - 1 && !entryFlat && profile.IsGrooveSegment(j, size));
+            }
+            for (int j = n - 1; j >= 0; j--)
+            {
+                rimLoop.Add(new Vector3(exitCrossSection[j].x, exitCrossSection[j].y, HalfLength));
+                rimLoopGroove.Add(j > 0 && !exitFlat && profile.IsGrooveSegment(j - 1, size));
+            }
+
             AppendBottom(entryCrossSection, vertices, mainTriangles);
         }
 
@@ -339,7 +400,13 @@ namespace MarbleOrchestra.Grid
         /// Each ring's own Y offset ramps Tilt's Drop linearly across the
         /// sweep, same as the straight sweep's halfDrop but generalized
         /// from 2 rings to N.
-        private void BuildCurvedMesh(List<Vector3> vertices, List<int> mainTriangles, List<int> grooveTriangles)
+        /// Like BuildStraightMesh, only the top surface (inset for the
+        /// rounded rim) and the bottom are built here - the outer walls and
+        /// the rim come from the boundary loop (see AppendRimAndWalls): the
+        /// entry ring, the outer far edges (fill points) or the inner rail,
+        /// the exit ring, and back.
+        private void BuildCurvedMesh(List<Vector3> vertices, List<int> mainTriangles, List<int> grooveTriangles,
+            List<Vector3> rimLoop, List<bool> rimLoopGroove, float rimRadius)
         {
             float radius = HalfLength;
             Vector3 center = radius * (curveOutVec - curveInVec);
@@ -392,22 +459,55 @@ namespace MarbleOrchestra.Grid
                 ringFillPoints[r] = center + fillDistance * radial + Vector3.up * (Drop * (0.5f - t));
             }
 
-            for (int r = 0; r < ringCount - 1; r++)
+            // Top first (inset as a whole for the rounded rim), bottom after.
+            for (int pass = 0; pass < 2; pass++)
             {
-                AppendCurvedTopSurfaceSegment(ringCenters[r], ringRights[r], ringCrossSections[r],
-                    ringCenters[r + 1], ringRights[r + 1], ringCrossSections[r + 1], vertices, mainTriangles, grooveTriangles);
-                AppendCurvedSideWallSegment(ringCenters[r], ringRights[r], ringCrossSections[r],
-                    ringCenters[r + 1], ringRights[r + 1], ringCrossSections[r + 1], vertices, mainTriangles);
-                AppendCurvedBottomSegment(ringCenters[r], ringRights[r], ringCrossSections[r],
-                    ringCenters[r + 1], ringRights[r + 1], ringCrossSections[r + 1], vertices, mainTriangles);
+                bool bottom = pass == 1;
+                for (int r = 0; r < ringCount - 1; r++)
+                {
+                    if (bottom)
+                        AppendCurvedBottomSegment(ringCenters[r], ringRights[r], ringCrossSections[r],
+                            ringCenters[r + 1], ringRights[r + 1], ringCrossSections[r + 1], vertices, mainTriangles);
+                    else
+                        AppendCurvedTopSurfaceSegment(ringCenters[r], ringRights[r], ringCrossSections[r],
+                            ringCenters[r + 1], ringRights[r + 1], ringCrossSections[r + 1], vertices, mainTriangles, grooveTriangles);
 
-                Vector3 nearRail = RingPoint(ringCenters[r], ringRights[r], ringCrossSections[r][railIndex]);
-                Vector3 farRail = RingPoint(ringCenters[r + 1], ringRights[r + 1], ringCrossSections[r + 1][railIndex]);
-                AppendCurvedFillerSegment(nearRail, ringFillPoints[r], farRail, ringFillPoints[r + 1], railFirst, vertices, mainTriangles);
+                    Vector3 nearRail = RingPoint(ringCenters[r], ringRights[r], ringCrossSections[r][railIndex]);
+                    Vector3 farRail = RingPoint(ringCenters[r + 1], ringRights[r + 1], ringCrossSections[r + 1][railIndex]);
+                    AppendCurvedFillerSegment(nearRail, ringFillPoints[r], farRail, ringFillPoints[r + 1], railFirst, bottom, vertices, mainTriangles);
+                }
+
+                if (!bottom) InsetTopVertices(vertices, rimRadius);
             }
 
-            AppendCurvedSkirt(ringCenters[0], ringRights[0], ringCrossSections[0], vertices, mainTriangles, flip: true);
-            AppendCurvedSkirt(ringCenters[ringCount - 1], ringRights[ringCount - 1], ringCrossSections[ringCount - 1], vertices, mainTriangles, flip: false);
+            // Boundary loop. Ring 0 and the last ring sit exactly on the
+            // entry/exit edges; between them the outer side follows the
+            // fill points (the true square boundary - its ends coincide
+            // with the outer rail's), the inner side the inner rail (which
+            // collapses onto the pivot corner for a full-width cross-
+            // section - AppendRimAndWalls drops those duplicates).
+            int n = crossSection.Length;
+            int last = ringCount - 1;
+            for (int j = 0; j < n; j++)
+            {
+                rimLoop.Add(RingPoint(ringCenters[0], ringRights[0], ringCrossSections[0][j]));
+                rimLoopGroove.Add(j < n - 1 && profile.IsGrooveSegment(j, size));
+            }
+            for (int r = 1; r < last; r++)
+            {
+                rimLoop.Add(railIndex == n - 1 ? ringFillPoints[r] : RingPoint(ringCenters[r], ringRights[r], ringCrossSections[r][n - 1]));
+                rimLoopGroove.Add(false);
+            }
+            for (int j = n - 1; j >= 0; j--)
+            {
+                rimLoop.Add(RingPoint(ringCenters[last], ringRights[last], ringCrossSections[last][j]));
+                rimLoopGroove.Add(j > 0 && profile.IsGrooveSegment(j - 1, size));
+            }
+            for (int r = last - 1; r >= 1; r--)
+            {
+                rimLoop.Add(railIndex == 0 ? ringFillPoints[r] : RingPoint(ringCenters[r], ringRights[r], ringCrossSections[r][0]));
+                rimLoopGroove.Add(false);
+            }
         }
 
         /// Maps a profile's 2D cross-section point (x = lateral offset,
@@ -446,30 +546,6 @@ namespace MarbleOrchestra.Grid
             }
         }
 
-        /// Curved analogue of AppendSideWalls, one ring-segment at a time -
-        /// a lofted band instead of a single full-length quad - reusing the
-        /// existing AppendQuad since both walls are already fully resolved
-        /// 3D points here. Same flip convention as AppendSideWalls (false
-        /// for the left rail, true for the right rail).
-        private void AppendCurvedSideWallSegment(Vector3 nearCenter, Vector3 nearRight, Vector2[] nearCrossSection,
-            Vector3 farCenter, Vector3 farRight, Vector2[] farCrossSection, List<Vector3> vertices, List<int> triangles)
-        {
-            Vector2 nearLeft = nearCrossSection[0];
-            Vector2 farLeft = farCrossSection[0];
-            Vector2 nearRightPoint = nearCrossSection[nearCrossSection.Length - 1];
-            Vector2 farRightPoint = farCrossSection[farCrossSection.Length - 1];
-
-            AppendQuad(
-                RingPoint(nearCenter, nearRight, nearLeft), RingPoint(farCenter, farRight, farLeft),
-                RingFloorPoint(nearCenter, nearRight, nearLeft.x, BottomY), RingFloorPoint(farCenter, farRight, farLeft.x, BottomY),
-                vertices, triangles, flip: false);
-
-            AppendQuad(
-                RingPoint(nearCenter, nearRight, nearRightPoint), RingPoint(farCenter, farRight, farRightPoint),
-                RingFloorPoint(nearCenter, nearRight, nearRightPoint.x, BottomY), RingFloorPoint(farCenter, farRight, farRightPoint.x, BottomY),
-                vertices, triangles, flip: true);
-        }
-
         /// Curved analogue of AppendBottom, one ring-segment at a time -
         /// both rings' left/right footprint points at BottomY, still a flat
         /// quad since BottomY is constant across every ring.
@@ -497,11 +573,10 @@ namespace MarbleOrchestra.Grid
         /// this the block's silhouette would be rounded there instead of
         /// square. This adds the missing flat shoulder strip from that
         /// same outer rail out to nearFill/farFill (the true square
-        /// boundary, see BuildCurvedMesh's fillDistance) - top, bottom, and
-        /// the true exterior wall at the outer edge. Self-contained/
-        /// watertight on its own; harmlessly coincides with the tube's own
-        /// outer wall (see AppendCurvedSideWallSegment) at their shared
-        /// seam.
+        /// boundary, see BuildCurvedMesh's fillDistance) - its top
+        /// (bottom = false) or its bottom (bottom = true). The exterior
+        /// wall at the fill boundary is part of the boundary loop since
+        /// 0074 (see AppendRimAndWalls).
         /// railFirst says whether the rail point sits at the LOWER lateral
         /// index than the (virtual, one-step-further-out) fill point, or
         /// the other way around - it flips between the two rotational
@@ -512,57 +587,27 @@ namespace MarbleOrchestra.Grid
         /// pattern, which this mirrors for a "natural low-to-high index"
         /// pair plus AppendQuad's flip.
         private void AppendCurvedFillerSegment(Vector3 nearRail, Vector3 nearFill, Vector3 farRail, Vector3 farFill,
-            bool railFirst, List<Vector3> vertices, List<int> triangles)
+            bool railFirst, bool bottom, List<Vector3> vertices, List<int> triangles)
         {
-            Vector3 nearRailBottom = new Vector3(nearRail.x, BottomY, nearRail.z);
-            Vector3 nearFillBottom = new Vector3(nearFill.x, BottomY, nearFill.z);
-            Vector3 farRailBottom = new Vector3(farRail.x, BottomY, farRail.z);
-            Vector3 farFillBottom = new Vector3(farFill.x, BottomY, farFill.z);
+            if (bottom)
+            {
+                nearRail.y = BottomY;
+                nearFill.y = BottomY;
+                farRail.y = BottomY;
+                farFill.y = BottomY;
+            }
 
             Vector3 nearLow = railFirst ? nearRail : nearFill;
             Vector3 nearHigh = railFirst ? nearFill : nearRail;
             Vector3 farLow = railFirst ? farRail : farFill;
             Vector3 farHigh = railFirst ? farFill : farRail;
-            Vector3 nearLowBottom = railFirst ? nearRailBottom : nearFillBottom;
-            Vector3 nearHighBottom = railFirst ? nearFillBottom : nearRailBottom;
-            Vector3 farLowBottom = railFirst ? farRailBottom : farFillBottom;
-            Vector3 farHighBottom = railFirst ? farFillBottom : farRailBottom;
 
-            // Top/bottom: same natural-low-to-high-index pattern as
+            // Same natural-low-to-high-index pattern as
             // AppendCurvedTopSurfaceSegment/AppendCurvedBottomSegment
             // (flip:false for the up-facing top, flip:true for the
             // down-facing bottom), just with the rail/fill order swapped
             // per railFirst.
-            AppendQuad(nearLow, nearHigh, farLow, farHigh, vertices, triangles, flip: false);
-            AppendQuad(nearLowBottom, nearHighBottom, farLowBottom, farHighBottom, vertices, triangles, flip: true);
-            // True exterior wall, at the fill boundary itself. Its outward
-            // direction is Cross(sweepDirection, up) for flip:false (see
-            // AppendSideWalls' own hand-verified left/right convention,
-            // e.g. flip:false => -X when sweeping toward +Z) - and the fill
-            // boundary's own sweep direction (which of the block's two far
-            // edges it's tracing, and which way along it) reverses between
-            // the two rotational senses, so this needs the SAME railFirst
-            // flip as the top/bottom pair above (verified by hand for both
-            // senses: flip:false is correct for clockwise, flip:true for
-            // counter-clockwise - getting this wrong made the true
-            // exterior wall face inward instead of outward for one sense).
-            AppendQuad(nearFill, farFill, nearFillBottom, farFillBottom, vertices, triangles, flip: railFirst);
-        }
-
-        /// Curved analogue of AppendSkirt, for a single ring's own cross-
-        /// section - used only at the two true ends of the curve (ring 0
-        /// and the last ring), same as AppendEndCaps for a straight sweep.
-        private void AppendCurvedSkirt(Vector3 center, Vector3 right, Vector2[] crossSection, List<Vector3> vertices, List<int> triangles, bool flip)
-        {
-            for (int j = 0; j < crossSection.Length - 1; j++)
-            {
-                Vector2 a = crossSection[j];
-                Vector2 b = crossSection[j + 1];
-                AppendQuad(
-                    RingPoint(center, right, a), RingPoint(center, right, b),
-                    RingFloorPoint(center, right, a.x, BottomY), RingFloorPoint(center, right, b.x, BottomY),
-                    vertices, triangles, flip);
-            }
+            AppendQuad(nearLow, nearHigh, farLow, farHigh, vertices, triangles, flip: bottom);
         }
 
         private static PhysicsMaterial lowFrictionMaterial;
@@ -667,7 +712,7 @@ namespace MarbleOrchestra.Grid
         }
 
         /// Seals the step between a closed-end block's flat half and its
-        /// groove half at their shared Z (see Rebuild) - like AppendSkirt,
+        /// groove half at their shared Z (see Rebuild) - like an outer wall,
         /// but dropping to another cross-section's own per-point height
         /// instead of a constant BottomY, so it exactly fills the gap where
         /// the flat top (Y=0 throughout) sits above the groove's arc
@@ -689,52 +734,284 @@ namespace MarbleOrchestra.Grid
             }
         }
 
-        /// Flat side walls at the leftmost/rightmost cross-section point,
-        /// dropping from the (possibly tilted) top surface down to the
-        /// flat bottom, spanning the full entry-to-exit length. Each wall
-        /// stays exactly in its X = const plane (tilt only ever changes Y),
-        /// so it remains a vertical wall even when the top surface slopes.
-        private void AppendSideWalls(Vector2[] entryCrossSection, Vector2[] exitCrossSection, List<Vector3> vertices, List<int> triangles)
+        private const int EdgeRoundSegments = 4; // resolution of the rounded top edge's quarter circle - see AppendRimAndWalls/0074
+
+        private float footprintHalfX; // half the footprint's X extent for the current Rebuild - see InsetPoint
+
+        /// The rounding radius actually used for this block (see 0074):
+        /// edgeRadius, but never wider than the flat shoulder next to the
+        /// groove (so the inset never reaches the groove's rim), never
+        /// deeper than the block's own body below the groove's lowest
+        /// point, and never past a closed-end block's internal wall.
+        private float ComputeEdgeRadius()
         {
-            Vector2 entryLeft = entryCrossSection[0];
-            Vector2 exitLeft = exitCrossSection[0];
-            Vector2 entryRight = entryCrossSection[entryCrossSection.Length - 1];
-            Vector2 exitRight = exitCrossSection[exitCrossSection.Length - 1];
+            if (edgeRadius <= 0f) return 0f;
 
-            // Note: flip is inverted relative to the Z-constant skirts below -
-            // for an X-constant plane, the same topLeft/topRight/bottomLeft/
-            // bottomRight winding produces the opposite outward direction.
-            AppendQuad(
-                new Vector3(entryLeft.x, entryLeft.y, -HalfLength), new Vector3(exitLeft.x, exitLeft.y, HalfLength),
-                new Vector3(entryLeft.x, BottomY, -HalfLength), new Vector3(exitLeft.x, BottomY, HalfLength),
-                vertices, triangles, flip: false);
+            float radius = Mathf.Min(edgeRadius, 0.45f * Mathf.Min(size.x, size.y));
 
-            AppendQuad(
-                new Vector3(entryRight.x, entryRight.y, -HalfLength), new Vector3(exitRight.x, exitRight.y, HalfLength),
-                new Vector3(entryRight.x, BottomY, -HalfLength), new Vector3(exitRight.x, BottomY, HalfLength),
-                vertices, triangles, flip: true);
-        }
-
-        /// Entry/exit skirts: trace each ring's own silhouette down to the
-        /// flat bottom, closing the block off there (so a standalone block
-        /// is watertight even where a neighbor isn't chained on yet).
-        private void AppendEndCaps(Vector2[] entryCrossSection, Vector2[] exitCrossSection, List<Vector3> vertices, List<int> triangles)
-        {
-            AppendSkirt(entryCrossSection, -HalfLength, vertices, triangles, flip: true);
-            AppendSkirt(exitCrossSection, HalfLength, vertices, triangles, flip: false);
-        }
-
-        private void AppendSkirt(Vector2[] crossSection, float z, List<Vector3> vertices, List<int> triangles, bool flip)
-        {
-            for (int j = 0; j < crossSection.Length - 1; j++)
+            Vector2[] crossSection = profile.BuildCrossSection(size);
+            int n = crossSection.Length;
+            float minY = 0f;
+            for (int i = 0; i < n; i++) minY = Mathf.Min(minY, crossSection[i].y);
+            if (n >= 3)
             {
-                Vector2 a = crossSection[j];
-                Vector2 b = crossSection[j + 1];
-                AppendQuad(
-                    new Vector3(a.x, a.y, z), new Vector3(b.x, b.y, z),
-                    new Vector3(a.x, BottomY, z), new Vector3(b.x, BottomY, z),
-                    vertices, triangles, flip);
+                float shoulder = Mathf.Min(crossSection[1].x - crossSection[0].x, crossSection[n - 1].x - crossSection[n - 2].x);
+                radius = Mathf.Min(radius, 0.9f * shoulder);
             }
+
+            minY -= Mathf.Abs(Drop) * 0.5f;
+            radius = Mathf.Min(radius, 0.9f * (minY - BottomY));
+
+            if (profile is IClosedEndBlockProfile closedEnd)
+            {
+                float wallZ = Mathf.Clamp(closedEnd.WallZ, -HalfLength * 0.9f, HalfLength * 0.9f);
+                radius = Mathf.Min(radius, 0.9f * (HalfLength - Mathf.Abs(wallZ)));
+            }
+
+            return Mathf.Max(0f, radius);
+        }
+
+        /// Pulls a point inside the footprint shrunk by `inset` on all four
+        /// sides - a point on the footprint's boundary moves exactly
+        /// `inset` inward (both ways at a corner), anything further in
+        /// stays put. Only X/Z change.
+        private Vector3 InsetPoint(Vector3 point, float inset)
+        {
+            float halfX = Mathf.Max(0f, footprintHalfX - inset);
+            float halfZ = Mathf.Max(0f, HalfLength - inset);
+            return new Vector3(Mathf.Clamp(point.x, -halfX, halfX), point.y, Mathf.Clamp(point.z, -halfZ, halfZ));
+        }
+
+        /// Shrinks the just-built top surface (every vertex appended so
+        /// far) by the rounding radius, making room for the rounded rim
+        /// around it (see AppendRimAndWalls). No-op for radius 0.
+        private void InsetTopVertices(List<Vector3> vertices, float radius)
+        {
+            if (radius <= 0f) return;
+            for (int i = 0; i < vertices.Count; i++) vertices[i] = InsetPoint(vertices[i], radius);
+        }
+
+        /// A boundary point on level `level` of the rounded rim: level 0
+        /// is the top surface's own (inset) edge, level EdgeRoundSegments
+        /// the true footprint edge, `radius` lower - a quarter circle in
+        /// between. Insetting the WHOLE loop per level makes the rim's
+        /// strips meet in clean miters at the footprint corners.
+        private Vector3 RimPoint(Vector3 boundaryPoint, float radius, int level)
+        {
+            float angle = (float)level / EdgeRoundSegments * Mathf.PI * 0.5f;
+            float inset = radius * (1f - Mathf.Sin(angle));
+            float drop = radius * (1f - Mathf.Cos(angle));
+            return InsetPoint(boundaryPoint, inset) + Vector3.down * drop;
+        }
+
+        /// Everything around the top surface (see 0074): the rounded rim
+        /// (radius > 0) and the vertical outer walls down to the bottom.
+        /// rimLoop is the top surface's outer boundary BEFORE the rounding
+        /// inset (every point on the true footprint edge), rimLoopGroove[i]
+        /// whether the edge from point i to i+1 runs across the groove (so
+        /// the rim over it keeps the groove material). With radius 0 this
+        /// builds exactly the old side walls/end skirts.
+        private void AppendRimAndWalls(List<Vector3> rimLoop, List<bool> rimLoopGroove, float radius,
+            List<Vector3> vertices, List<int> mainTriangles, List<int> grooveTriangles)
+        {
+            RemoveDuplicateLoopPoints(rimLoop, rimLoopGroove);
+            int count = rimLoop.Count;
+            if (count < 3) return;
+
+            // Walk the loop in one fixed rotational sense (positive signed
+            // area in X/Z), which is what the triangle windings below are
+            // derived for: (P, Q, P') / (Q, Q', P') then faces outward.
+            float signedArea = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 p = rimLoop[i];
+                Vector3 q = rimLoop[(i + 1) % count];
+                signedArea += p.x * q.z - q.x * p.z;
+            }
+            if (signedArea < 0f) ReverseLoop(rimLoop, rimLoopGroove);
+
+            if (radius > 0f) AppendRoundedRim(rimLoop, rimLoopGroove, radius, vertices, mainTriangles, grooveTriangles);
+
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 p = radius > 0f ? RimPoint(rimLoop[i], radius, EdgeRoundSegments) : rimLoop[i];
+                Vector3 q = radius > 0f ? RimPoint(rimLoop[(i + 1) % count], radius, EdgeRoundSegments) : rimLoop[(i + 1) % count];
+                if (new Vector2(q.x - p.x, q.z - p.z).sqrMagnitude < 1e-10f) continue; // e.g. a curved block's inner rail collapsed onto its pivot corner
+
+                int b = vertices.Count;
+                vertices.Add(p);
+                vertices.Add(q);
+                vertices.Add(new Vector3(p.x, BottomY, p.z));
+                vertices.Add(new Vector3(q.x, BottomY, q.z));
+                mainTriangles.Add(b); mainTriangles.Add(b + 1); mainTriangles.Add(b + 2);
+                mainTriangles.Add(b + 1); mainTriangles.Add(b + 3); mainTriangles.Add(b + 2);
+            }
+        }
+
+        /// The rounded rim itself: EdgeRoundSegments+1 copies of the loop
+        /// (see RimPoint), stitched level to level. Vertices are shared
+        /// along each straight run so the rounding (and the groove's dip at
+        /// an entry/exit edge) shades smoothly, but split at the
+        /// footprint's corners so those stay crisp miters.
+        private void AppendRoundedRim(List<Vector3> rimLoop, List<bool> rimLoopGroove, float radius,
+            List<Vector3> vertices, List<int> mainTriangles, List<int> grooveTriangles)
+        {
+            int count = rimLoop.Count;
+
+            List<int> breaks = new List<int>();
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 incoming = Horizontal(rimLoop[i] - rimLoop[(i - 1 + count) % count]).normalized;
+                Vector3 outgoing = Horizontal(rimLoop[(i + 1) % count] - rimLoop[i]).normalized;
+                if (Vector3.Dot(incoming, outgoing) < 0.7f) breaks.Add(i);
+            }
+            if (breaks.Count == 0) breaks.Add(0);
+
+            int levels = EdgeRoundSegments + 1;
+            for (int b = 0; b < breaks.Count; b++)
+            {
+                int start = breaks[b];
+                int length = (breaks[(b + 1) % breaks.Count] - start + count) % count;
+                if (length == 0) length = count; // a single break: the run is the whole loop
+                int rowSize = length + 1;
+
+                int baseIndex = vertices.Count;
+                for (int k = 0; k < levels; k++)
+                    for (int s = 0; s <= length; s++)
+                        vertices.Add(RimPoint(rimLoop[(start + s) % count], radius, k));
+
+                for (int k = 0; k < levels - 1; k++)
+                {
+                    for (int s = 0; s < length; s++)
+                    {
+                        int p = baseIndex + k * rowSize + s;
+                        int q = p + 1;
+                        int pBelow = p + rowSize;
+                        int qBelow = pBelow + 1;
+
+                        List<int> triangles = rimLoopGroove[(start + s) % count] ? grooveTriangles : mainTriangles;
+                        triangles.Add(p); triangles.Add(q); triangles.Add(pBelow);
+                        triangles.Add(q); triangles.Add(qBelow); triangles.Add(pBelow);
+                    }
+                }
+            }
+        }
+
+        private static Vector3 Horizontal(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        /// Drops consecutive identical points (e.g. a curved block's inner
+        /// rail, collapsed onto its pivot corner), keeping the material
+        /// flag of the edge that actually leaves the surviving point.
+        private static void RemoveDuplicateLoopPoints(List<Vector3> loop, List<bool> groove)
+        {
+            List<Vector3> keptPoints = new List<Vector3>(loop.Count);
+            List<bool> keptGroove = new List<bool>(loop.Count);
+            for (int i = 0; i < loop.Count; i++)
+            {
+                if (keptPoints.Count > 0 && (loop[i] - keptPoints[keptPoints.Count - 1]).sqrMagnitude < 1e-10f)
+                {
+                    keptGroove[keptGroove.Count - 1] = groove[i];
+                    continue;
+                }
+                keptPoints.Add(loop[i]);
+                keptGroove.Add(groove[i]);
+            }
+            if (keptPoints.Count > 1 && (keptPoints[keptPoints.Count - 1] - keptPoints[0]).sqrMagnitude < 1e-10f)
+            {
+                keptPoints.RemoveAt(keptPoints.Count - 1);
+                keptGroove.RemoveAt(keptGroove.Count - 1);
+            }
+
+            loop.Clear(); loop.AddRange(keptPoints);
+            groove.Clear(); groove.AddRange(keptGroove);
+        }
+
+        /// Reverses the loop's direction; edge i (point i -> i+1) becomes
+        /// the edge between the same two points walked the other way, so
+        /// its flag moves along with it.
+        private static void ReverseLoop(List<Vector3> loop, List<bool> groove)
+        {
+            int count = loop.Count;
+            List<bool> reversedGroove = new List<bool>(count);
+            for (int i = 0; i < count; i++) reversedGroove.Add(groove[(2 * count - 2 - i) % count]);
+            loop.Reverse();
+            groove.Clear(); groove.AddRange(reversedGroove);
+        }
+
+        /// Drops triangles with (near) zero area - see Rebuild.
+        private static void RemoveDegenerateTriangles(List<Vector3> vertices, List<int> triangles)
+        {
+            int write = 0;
+            for (int read = 0; read + 2 < triangles.Count; read += 3)
+            {
+                int a = triangles[read], b = triangles[read + 1], c = triangles[read + 2];
+                Vector3 cross = Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]);
+                if (cross.sqrMagnitude < 1e-14f) continue;
+
+                triangles[write++] = a;
+                triangles[write++] = b;
+                triangles[write++] = c;
+            }
+            triangles.RemoveRange(write, triangles.Count - write);
+        }
+
+        private static bool IsFinite(Vector3 v) =>
+            !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z) &&
+            !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z);
+
+        /// Any NaN/zero normal (a vertex only used by dropped triangles,
+        /// or numerical noise) becomes plain up instead of poisoning the
+        /// lighting.
+        private static Vector3[] SanitizeNormals(Vector3[] normals)
+        {
+            for (int i = 0; i < normals.Length; i++)
+            {
+                if (!IsFinite(normals[i]) || normals[i].sqrMagnitude < 1e-8f) normals[i] = Vector3.up;
+            }
+            return normals;
+        }
+
+        /// RecalculateTangents yields NaN/zero tangents wherever a
+        /// triangle's UVs are degenerate (e.g. where the box projection
+        /// switches axis inside one triangle of the rounded rim) - URP Lit
+        /// builds its normal through the tangent frame, so one such vertex
+        /// renders as a NaN pixel that bloom turns into a flash. Replace
+        /// them with any unit vector perpendicular to the normal.
+        private static Vector4[] SanitizeTangents(Vector4[] tangents, Vector3[] normals)
+        {
+            for (int i = 0; i < tangents.Length; i++)
+            {
+                Vector4 t = tangents[i];
+                Vector3 n = normals[i];
+                Vector3 t3 = new Vector3(t.x, t.y, t.z);
+                bool valid = IsFinite(t3) && !float.IsNaN(t.w) && t3.sqrMagnitude > 1e-8f && Mathf.Abs(Vector3.Dot(t3.normalized, n)) < 0.99f;
+                if (valid) continue;
+
+                Vector3 axis = Mathf.Abs(n.x) < 0.9f ? Vector3.right : Vector3.forward;
+                Vector3 tangent = Vector3.Cross(axis, n).normalized;
+                tangents[i] = new Vector4(tangent.x, tangent.y, tangent.z, 1f);
+            }
+            return tangents;
+        }
+
+        /// Box-projected UVs in block-local meters (see 0074): top/bottom
+        /// faces use X/Z, walls X/Y or Z/Y - whichever axis the vertex
+        /// normal leans to - so a textured material set in the Visuals tab
+        /// tiles evenly (its own Tiling scales it) instead of sampling a
+        /// single texel.
+        private static List<Vector2> BuildBoxProjectedUVs(List<Vector3> vertices, Vector3[] normals)
+        {
+            List<Vector2> uvs = new List<Vector2>(vertices.Count);
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                Vector3 p = vertices[i];
+                Vector3 n = i < normals.Length ? normals[i] : Vector3.up;
+                float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y), az = Mathf.Abs(n.z);
+                if (ay >= ax && ay >= az) uvs.Add(new Vector2(p.x, p.z));
+                else if (ax >= az) uvs.Add(new Vector2(p.z, p.y));
+                else uvs.Add(new Vector2(p.x, p.y));
+            }
+            return uvs;
         }
 
         /// Flat bottom rectangle. X range is identical for the entry and

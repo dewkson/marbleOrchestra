@@ -53,24 +53,39 @@ namespace MarbleOrchestra.Grid
     }
 
     /// <summary>
-    /// Optional base color for every TrackBlock in an area (see 0068) - a
+    /// Optional look of every TrackBlock in an area (see 0068/0074) - a
     /// SubLevel's own, or the level-wide one for cells outside any
-    /// SubLevel. Off by default, so levels authored before this keep
-    /// their card-/override-derived block colors unchanged.
+    /// SubLevel: a base color and/or a material for the block body, plus
+    /// an optional groove material. All off/empty by default, so levels
+    /// authored before this keep their card-/override-derived block
+    /// colors unchanged.
+    /// A body material replaces the cards' colors; a base color (or a
+    /// card-less cell's own Block Color) still tints it, through a copy
+    /// with that _BaseColor (see TrackBlockSpawner.ResolveBlockMaterial).
     /// </summary>
     [System.Serializable]
     public class BlockColorSettings
     {
         [SerializeField] private bool useBaseColor;
         [SerializeField] private Color baseColor = new Color(0.30f, 0.45f, 0.20f); // TrackBlockSpawner's own default terrain color (see 0032)
+        [SerializeField] private Material material; // block body (shoulders, walls, rounded rim) - null = plain color material
+        [SerializeField] private Material grooveMaterial; // rollable groove - null = TrackBlockSpawner's global groove color
 
         public bool UseBaseColor => useBaseColor;
         public Color BaseColor => baseColor;
+        public Material Material => material;
+        public Material GrooveMaterial => grooveMaterial;
 
         public void Set(bool use, Color color)
         {
             useBaseColor = use;
             baseColor = color;
+        }
+
+        public void SetMaterials(Material bodyMaterial, Material groove)
+        {
+            material = bodyMaterial;
+            grooveMaterial = groove;
         }
     }
 }

@@ -2160,7 +2160,10 @@ MonoBehaviour:
   defaultBlockColors:
     useBaseColor: 0
     baseColor: {r: 0.8, g: 0.8, b: 0.8, a: 1}
+    material: {fileID: 0}
+    grooveMaterial: {fileID: 0}
   instrumentHitAnimation: 0
+  blockEdgeRadius: 0.05
   subLevels:
   - subLevelName: 'Level 1: Hihat'
     area:
@@ -2173,6 +2176,8 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.4811321, g: 0.4811321, b: 0.4811321, a: 1}
+      material: {fileID: 2100000, guid: 6aa42d8be2064f6449041966dfa05a3e, type: 2}
+      grooveMaterial: {fileID: 2100000, guid: 695c329abd3ad614d8aadcec3ecfcfaa, type: 2}
     icon: {fileID: 21300000, guid: f2634b3a2abd4e0c9fa66ae08a6a6ac6, type: 3}
   - subLevelName: 'Level 2: Snare'
     area:
@@ -2185,6 +2190,8 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.4784314, g: 0.4784314, b: 0.4784314, a: 1}
+      material: {fileID: 2100000, guid: 6aa42d8be2064f6449041966dfa05a3e, type: 2}
+      grooveMaterial: {fileID: 2100000, guid: 695c329abd3ad614d8aadcec3ecfcfaa, type: 2}
     icon: {fileID: 21300000, guid: d79c054ea4e04862b8f05f0e5f2e6974, type: 3}
   - subLevelName: 'Level 3: Kick'
     area:
@@ -2197,6 +2204,8 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.47450984, g: 0.47450984, b: 0.47450984, a: 1}
+      material: {fileID: 2100000, guid: 6aa42d8be2064f6449041966dfa05a3e, type: 2}
+      grooveMaterial: {fileID: 2100000, guid: 695c329abd3ad614d8aadcec3ecfcfaa, type: 2}
     icon: {fileID: 21300000, guid: 10134e74e516463683ea040707a4088b, type: 3}
   - subLevelName: 'Level 4: Open Hat'
     area:
@@ -2209,6 +2218,8 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.47058827, g: 0.47058827, b: 0.47058827, a: 1}
+      material: {fileID: 2100000, guid: 6aa42d8be2064f6449041966dfa05a3e, type: 2}
+      grooveMaterial: {fileID: 2100000, guid: 695c329abd3ad614d8aadcec3ecfcfaa, type: 2}
     icon: {fileID: 21300000, guid: f2634b3a2abd4e0c9fa66ae08a6a6ac6, type: 3}
   - subLevelName: 'Level 5: Bass'
     area:
@@ -2221,6 +2232,8 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.47058824, g: 0.47058824, b: 0.47058824, a: 1}
+      material: {fileID: 2100000, guid: 6aa42d8be2064f6449041966dfa05a3e, type: 2}
+      grooveMaterial: {fileID: 2100000, guid: 695c329abd3ad614d8aadcec3ecfcfaa, type: 2}
     icon: {fileID: 21300000, guid: 01830fb87ce34dbc9765bf3df93690ed, type: 3}
   - subLevelName: 'Level 6: Xylophone'
     area:
@@ -2233,4 +2246,6 @@ MonoBehaviour:
     blockColors:
       useBaseColor: 1
       baseColor: {r: 0.47058824, g: 0.47058824, b: 0.47058824, a: 1}
+      material: {fileID: 2100000, guid: 6aa42d8be2064f6449041966dfa05a3e, type: 2}
+      grooveMaterial: {fileID: 2100000, guid: 695c329abd3ad614d8aadcec3ecfcfaa, type: 2}
     icon: {fileID: 21300000, guid: d4ac5f525c244477a8abfa708ed69170, type: 3}

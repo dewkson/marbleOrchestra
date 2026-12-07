@@ -130,6 +130,8 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private BlockColorSettings defaultBlockColors = new BlockColorSettings();
         [Tooltip("Whether a Trigger block's instrument element (Xylophone bar, drum, external model) still flashes, scales up and plays its hit clip when hit. Off = visuals only come from the Visuals tab's effects (see 0068).")]
         [SerializeField] private bool instrumentHitAnimation = true;
+        [Tooltip("Radius of the rounded top edges of every 3D TrackBlock (see 0074). 0 = sharp box edges. Clamped per block so it never reaches into the groove.")]
+        [SerializeField, Min(0f)] private float blockEdgeRadius = 0.05f;
         [Tooltip("SubLevels (see 0046) carve this grid into named, ordered puzzle areas the player progresses through one at a time. Empty = the whole grid is a single implicit SubLevel.")]
         [SerializeField] private List<SubLevelDefinition> subLevels = new List<SubLevelDefinition>();
 
@@ -168,6 +170,8 @@ namespace MarbleOrchestra.Grid
         public BlockColorSettings DefaultBlockColors => defaultBlockColors ?? (defaultBlockColors = new BlockColorSettings());
         public bool InstrumentHitAnimation => instrumentHitAnimation;
         public void SetInstrumentHitAnimation(bool enabled) => instrumentHitAnimation = enabled;
+        public float BlockEdgeRadius => Mathf.Max(0f, blockEdgeRadius);
+        public void SetBlockEdgeRadius(float radius) => blockEdgeRadius = Mathf.Max(0f, radius);
 
         public void SetPipeAt(int index, PipeDefinition pipe)
         {
@@ -294,11 +298,16 @@ namespace MarbleOrchestra.Grid
         /// default. Null = no base color set.
         public Color? ResolveBlockBaseColor(int subLevelIndex)
         {
-            BlockColorSettings settings = subLevelIndex >= 0 && subLevelIndex < subLevels.Count
-                ? subLevels[subLevelIndex].BlockColors
-                : DefaultBlockColors;
+            BlockColorSettings settings = ResolveBlockSettings(subLevelIndex);
             return settings.UseBaseColor ? settings.BaseColor : (Color?)null;
         }
+
+        /// Block look (base color, materials - see 0068/0074) of a
+        /// SubLevel; index -1 uses the level-wide default.
+        public BlockColorSettings ResolveBlockSettings(int subLevelIndex) =>
+            subLevelIndex >= 0 && subLevelIndex < subLevels.Count
+                ? subLevels[subLevelIndex].BlockColors
+                : DefaultBlockColors;
 
         public void AddSubLevel(string subLevelName, RectInt area)
         {

@@ -509,13 +509,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MarbleOrchestra.Grid.GroundIsland
   grid: {fileID: 0}
   terrain: {fileID: 0}
-  marginCells: 2
+  marginCells: 5
   cornerRadiusCells: 0.9
   thickness: 1.2
   topY: -0.01
   cornerSegments: 8
-  topColor: {r: 0.94, g: 0.84, b: 0.66, a: 1}
-  sideColor: {r: 0.66, g: 0.46, b: 0.32, a: 1}
+  topColor: {r: 0.3962264, g: 0.35775632, b: 0.28969383, a: 1}
+  sideColor: {r: 0.3584906, g: 0.24918556, b: 0.17417233, a: 1}
 --- !u!114 &1101085464
 MonoBehaviour:
   m_ObjectHideFlags: 0

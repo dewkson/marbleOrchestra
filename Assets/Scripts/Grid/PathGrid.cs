@@ -383,7 +383,11 @@ namespace MarbleOrchestra.Grid
         /// card-less cell's own override still wins over it. Priority:
         /// card-less cell override > SubLevel base color > card color >
         /// spawner terrain color (null).
-        public Color? GetBlockColorOverride(Vector2Int coord)
+        /// includeCardColor = false leaves out the last step (the card's
+        /// own color): only an explicitly authored color is returned -
+        /// used to tint a Visuals-tab block material (see 0074), which
+        /// replaces the card colors.
+        public Color? GetBlockColorOverride(Vector2Int coord, bool includeCardColor = true)
         {
             if (level == null || !IsInBounds(coord)) return null;
 
@@ -399,7 +403,15 @@ namespace MarbleOrchestra.Grid
             Color? baseColor = level.ResolveBlockBaseColor(SubLevelIndexOrNone(coord));
             if (baseColor.HasValue) return baseColor;
 
-            return hasCard ? pipe.Definition.BackgroundColor : (Color?)null;
+            return hasCard && includeCardColor ? pipe.Definition.BackgroundColor : (Color?)null;
+        }
+
+        /// The block look (base color, materials) of this cell's SubLevel,
+        /// or the level-wide one (see 0068/0074). Null without a level.
+        public BlockColorSettings GetBlockSettings(Vector2Int coord)
+        {
+            if (level == null || !IsInBounds(coord)) return null;
+            return level.ResolveBlockSettings(SubLevelIndexOrNone(coord));
         }
 
         /// This cell's visual effect (see 0068), or null if it has none.

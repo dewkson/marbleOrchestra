@@ -106,6 +106,7 @@ namespace MarbleOrchestra.Grid
         private Material sharedGrooveMaterial;
         private Material sharedTunnelMaterial;
         private readonly Dictionary<Color, Material> overrideMaterialCache = new Dictionary<Color, Material>(); // one shared Material per distinct override color (see 0050/ResolveBlockMaterial), so cells sharing the same override still batch together instead of getting one Material instance each
+        private readonly Dictionary<(Material, Color), Material> tintedMaterialCache = new Dictionary<(Material, Color), Material>(); // one tinted copy per (Visuals-tab material, color) pair - see ResolveBlockMaterial/0074
 
         // See 0047/SyncFillerBlocks: the surrounding, non-rollable terrain
         // that fills every grid cell NOT covered by a track block.
@@ -797,10 +798,11 @@ namespace MarbleOrchestra.Grid
             block.Profile = isStart || isGoal
                 ? new ClosedEndGrooveBlockProfile(grooveRadius, SideWidth, grooveArcSegments, closedAtEntry: isStart, railExtension)
                 : (IBlockProfile)new GrooveBlockProfile(grooveRadius, SideWidth, grooveArcSegments);
+            block.EdgeRadius = BlockEdgeRadius;
             block.Size = blockSize;
             block.Height = clampedHeight;
             block.Material = blockMaterial;
-            block.GrooveMaterial = sharedGrooveMaterial;
+            block.GrooveMaterial = ResolveGrooveMaterial(cell);
 
             if (isTurn)
             {
@@ -1045,6 +1047,7 @@ namespace MarbleOrchestra.Grid
 
             block.ClearCurve();
             block.Profile = FlatBoxProfile.Instance;
+            block.EdgeRadius = BlockEdgeRadius;
             block.Size = blockSize;
             block.Height = clampedHeight;
             block.Material = blockMaterial;
@@ -1202,10 +1205,11 @@ namespace MarbleOrchestra.Grid
                 Material blockMaterial = ResolveBlockMaterial(cell);
 
                 block.Profile = profile;
+                block.EdgeRadius = BlockEdgeRadius;
                 block.Size = blockSize;
                 block.Height = height;
                 block.Material = blockMaterial;
-                block.GrooveMaterial = sharedGrooveMaterial;
+                block.GrooveMaterial = ResolveGrooveMaterial(cell);
 
                 if (isTurn)
                 {
@@ -1461,8 +1465,31 @@ namespace MarbleOrchestra.Grid
         /// Start/Goal tunnel wall (TunnelPortalDecoration's terrainMaterial)
         /// and a Trigger block's pad base (XylophoneBlockDecoration) - the
         /// groove and tunnel-interior colors stay global/unoverridden.
+        ///
+        /// A body material set in the Visuals tab (BlockColorSettings,
+        /// see 0074) replaces all of that: it is used as-is, or - when the
+        /// area's base color or a card-less cell's own Block Color is set -
+        /// as a cached copy tinted with that color. Card colors never tint
+        /// it.
         private Material ResolveBlockMaterial(Vector2Int cell)
         {
+            Material customMaterial = grid.GetBlockSettings(cell)?.Material;
+            if (customMaterial != null)
+            {
+                Color? tint = grid.GetBlockColorOverride(cell, includeCardColor: false);
+                if (!tint.HasValue) return customMaterial;
+
+                var key = (customMaterial, tint.Value);
+                if (!tintedMaterialCache.TryGetValue(key, out Material tinted) || tinted == null)
+                {
+                    tinted = new Material(customMaterial) { name = $"{customMaterial.name} (tinted)" };
+                    if (tinted.HasProperty("_BaseColor")) tinted.SetColor("_BaseColor", tint.Value);
+                    else if (tinted.HasProperty("_Color")) tinted.color = tint.Value;
+                    tintedMaterialCache[key] = tinted;
+                }
+                return tinted;
+            }
+
             Color? overrideColor = grid.GetBlockColorOverride(cell);
             if (!overrideColor.HasValue) return sharedMaterial;
 
@@ -1474,5 +1501,18 @@ namespace MarbleOrchestra.Grid
             }
             return material;
         }
+
+        /// Groove material of this cell's block: the Visuals tab's groove
+        /// material of its SubLevel/level (see 0074), else the global
+        /// groove color.
+        private Material ResolveGrooveMaterial(Vector2Int cell)
+        {
+            Material custom = grid.GetBlockSettings(cell)?.GrooveMaterial;
+            return custom != null ? custom : sharedGrooveMaterial;
+        }
+
+        /// Rounded top edges of every block (Visuals tab, see 0074) - 0
+        /// without a level.
+        private float BlockEdgeRadius => grid.Level != null ? grid.Level.BlockEdgeRadius : 0f;
     }
 }
