@@ -435,6 +435,7 @@ namespace MarbleOrchestra.Grid
         /// 0047 follow-up).
         public void Stop()
         {
+            AdoptViewedSubLevel();
             StopAllCoroutines(); // also cancels PlayRoutine/GrowToGameplay if Stop() lands mid-animation
             starting = false;
             activeRunCount = 0;
@@ -448,6 +449,19 @@ namespace MarbleOrchestra.Grid
                 stopRoutine = StartCoroutine(StopRoutine());
             else
                 FinishStop();
+        }
+
+        /// Leaving play mode while watching another SubLevel than the one
+        /// being edited (play-mode jump, see PressSubLevel): planning
+        /// continues on the watched SubLevel instead of snapping back to
+        /// the one Play was started from. Runs before IsPlaying flips, so
+        /// CameraModeTransition's 3D->2D swing already targets the new
+        /// SubLevel's plan pose (CameraFitter fits ActiveSubLevelArea).
+        private void AdoptViewedSubLevel()
+        {
+            if (!IsPlaying || viewedSubLevelIndex < 0 || viewedSubLevelIndex == grid.ActiveSubLevelIndex) return;
+            if (!CanEditSubLevel(viewedSubLevelIndex)) return;
+            grid.GoToSubLevel(viewedSubLevelIndex);
         }
 
         private IEnumerator StopRoutine()
@@ -507,6 +521,7 @@ namespace MarbleOrchestra.Grid
             int from = grid.ActiveSubLevelIndex;
             if (!grid.GoToSubLevel(target)) return false;
 
+            viewedSubLevelIndex = -1; // the explicit target wins - Stop() must not adopt the previously watched SubLevel over it
             StopForSubLevelSwitch();
             if (subLevelAnimator != null && isActiveAndEnabled) subLevelAnimator.Play(from, target);
             else cameraFitter?.Fit();
