@@ -1,3 +1,4 @@
+using MarbleOrchestra.Localization;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -112,7 +113,7 @@ namespace MarbleOrchestra.Grid
 
         }
 
-        private static string AutoLabel(bool on) => on ? "Auto-Wechsel: an" : "Auto-Wechsel: aus";
+        private static string AutoLabel(bool on) => Loc.Get(on ? LocKey.AutoCycleOn : LocKey.AutoCycleOff);
 
         /// Button anchored by its bottom-right corner at the given position
         /// inside the parent's bottom-right corner.

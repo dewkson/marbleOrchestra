@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53698ecc7dceda04c9018b4463075667, type: 3}
+  m_Name: Metall
+  m_EditorClassIdentifier: Assembly-CSharp::MarbleOrchestra.Grid.MarbleDesign
+  materialOverride: {fileID: 2100000, guid: 7568533460c77364d9aed4c7b1d09b26, type: 2}
+  pattern: 1
+  baseColor: {r: 0.3, g: 0.19, b: 0.11, a: 1}
+  accentColor: {r: 0.25, g: 0.15, b: 0.08, a: 1}
+  patternFrequency: 18
+  turbulence: 1.5
+  patternStrength: 0.35
+  smoothness: 0.45
+  metallic: 0
+  textureSize: 256

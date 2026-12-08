@@ -1,3 +1,4 @@
+using MarbleOrchestra.Localization;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -32,14 +33,6 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private Color notReadyColor = new Color(0.85f, 0.85f, 0.85f, 0.6f);
         [SerializeField] private Color playingColor = new Color(0.95f, 0.8f, 0.3f);
 
-        [Header("Texte")]
-        [SerializeField] private string playCaption = "Bahn testen";
-        [SerializeField] private string pauseCaption = "Bahn planen";
-        [SerializeField] private string connectText = "Verbinde Start und Ziel, um die Bahn zu testen.";
-        [SerializeField] private string trackReadyText = "Verbindung steht! Du kannst die Bahn jetzt testen.";
-        [SerializeField] private string completePlanningText = "Level abgeschlossen. Du kannst die Bahn jetzt testen.";
-        [SerializeField] private string completePlayingText = "Level abgeschlossen. Nicer Track";
-
         [Header("Statusfeld")]
         [Tooltip("Maximale Schriftgröße - die Schrift schrumpft automatisch, falls das Feld zu schmal ist.")]
         [SerializeField] private int statusFontSize = 36;
@@ -62,6 +55,7 @@ namespace MarbleOrchestra.Grid
         private Outline statusOutline;
         private Text statusText;
         private string shownStatus;
+        private bool shownComplete;
         private float popElapsed = float.MaxValue;
 
         /// A round button: dark disc, colored ring, icon in the middle.
@@ -127,7 +121,7 @@ namespace MarbleOrchestra.Grid
             playButton.Button.interactable = usable;
             playButton.Group.alpha = usable ? 1f : 0.6f;
 
-            caption.text = playing ? pauseCaption : playCaption;
+            caption.text = Loc.Get(playing ? LocKey.PauseCaption : LocKey.PlayCaption);
             caption.color = color;
         }
 
@@ -147,10 +141,9 @@ namespace MarbleOrchestra.Grid
         {
             bool playing = marbleController.IsPlaying;
             bool complete = marbleController.IsLevelComplete;
-            string text = complete ? (playing ? completePlayingText : completePlanningText)
+            string text = complete ? Loc.Get(playing ? LocKey.LevelCompletePlaying : LocKey.LevelCompletePlanning)
                 : playing ? null
-                : marbleController.CanPlay ? trackReadyText
-                : connectText;
+                : Loc.Get(marbleController.CanPlay ? LocKey.TrackReady : LocKey.ConnectHint);
 
             bool show = !string.IsNullOrEmpty(text);
             if (statusRect.gameObject.activeSelf != show) statusRect.gameObject.SetActive(show);
@@ -158,9 +151,10 @@ namespace MarbleOrchestra.Grid
 
             if (text != shownStatus)
             {
-                // Pop in whenever the winning message newly appears.
-                bool wasComplete = shownStatus == completePlanningText || shownStatus == completePlayingText;
-                if (complete && !wasComplete) popElapsed = 0f;
+                // Pop in whenever the winning message newly appears (not
+                // when only the language changed).
+                if (complete && !shownComplete) popElapsed = 0f;
+                shownComplete = complete;
                 shownStatus = text;
                 if (show) statusText.text = text;
             }

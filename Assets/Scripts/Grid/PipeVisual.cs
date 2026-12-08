@@ -1,3 +1,4 @@
+using MarbleOrchestra.Localization;
 using UnityEngine;
 
 namespace MarbleOrchestra.Grid
@@ -72,6 +73,7 @@ namespace MarbleOrchestra.Grid
         private bool hasBlockFace;
         private bool showPipes;
         private Direction connections;
+        private PipeRole role = PipeRole.Normal;
         private float frameAlpha = 1f; // pipe cards only (see 0071), so an instrument outline under the frame stays visible
 
         /// Opacity of this card's frame (see 0071) - set by PathGrid for
@@ -115,13 +117,8 @@ namespace MarbleOrchestra.Grid
             for (int i = 0; i < DirectionExtensions.All.Length; i++) armRenderers[i].color = baseColor;
             ApplyFaceVisibility();
 
-            PipeRole role = definition != null ? definition.Role : PipeRole.Normal;
-            roleLabel.text = role switch
-            {
-                PipeRole.Start => "Start",
-                PipeRole.Goal => "Ziel",
-                _ => string.Empty
-            };
+            role = definition != null ? definition.Role : PipeRole.Normal;
+            roleLabel.text = RoleText(role);
             PositionRoleLabel((connections & Direction.Up) != 0);
 
             UpdateFrameColor();
@@ -148,6 +145,7 @@ namespace MarbleOrchestra.Grid
             showPipes = false;
 
             backgroundRenderer.color = new Color(0.18f, 0.18f, 0.18f);
+            role = PipeRole.Normal;
             roleLabel.text = string.Empty;
 
             ApplyFrameAndImage(look != null ? look.Image : null);
@@ -173,6 +171,7 @@ namespace MarbleOrchestra.Grid
 
             overlay.localPosition = new Vector3(0f, 0f, SlotDepth);
             backgroundRenderer.color = freeSlotColor;
+            role = PipeRole.Normal;
             roleLabel.text = string.Empty;
 
             ApplyFrameAndImage(null);
@@ -290,6 +289,21 @@ namespace MarbleOrchestra.Grid
 
             Vector3 lift = new Vector3(0f, 0f, elevated ? -DragLift : DragLift); // grid-local -Z points towards the camera
             foreach (Transform child in transform) child.localPosition += lift;
+        }
+
+        private static string RoleText(PipeRole role) => role switch
+        {
+            PipeRole.Start => Loc.Get(LocKey.RoleStart),
+            PipeRole.Goal => Loc.Get(LocKey.RoleGoal),
+            _ => string.Empty
+        };
+
+        private void OnEnable() => Loc.LanguageChanged += OnLanguageChanged;
+        private void OnDisable() => Loc.LanguageChanged -= OnLanguageChanged;
+
+        private void OnLanguageChanged()
+        {
+            if (roleLabel != null) roleLabel.text = RoleText(role);
         }
 
         private void EnsureBuilt()

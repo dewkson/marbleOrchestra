@@ -1596,6 +1596,46 @@ namespace MarbleOrchestra.Grid
             return any;
         }
 
+        private readonly List<TrackBlock> topSurfaceBuffer = new List<TrackBlock>();
+
+        /// The top surface of a whole SubLevel at its final gameplay
+        /// heights: every spawned block inside the SubLevel's area - track,
+        /// preview AND filler terrain (free and blocked cells) - contributes
+        /// only its top face (full X/Z footprint, Y = its own top), so the
+        /// result spans from the leftmost to the rightmost block but
+        /// vertically only from the lowest to the highest top. The block
+        /// columns below that surface are deliberately left out: the guided
+        /// overview (see CameraModeTransition) frames what the player looks
+        /// at - the tops - not how deep the staircase reaches.
+        /// subLevelIndex -1 = the active SubLevel.
+        public bool TryGetSubLevelTopSurface(out Bounds topSurface, int subLevelIndex = -1)
+        {
+            topSurface = default;
+            bool any = false;
+
+            RectInt area = grid == null ? new RectInt(int.MinValue / 2, int.MinValue / 2, int.MaxValue, int.MaxValue)
+                : subLevelIndex < 0 ? grid.ActiveSubLevelArea
+                : grid.GetSubLevelArea(subLevelIndex);
+
+            CollectBlocksInArea(area, topSurfaceBuffer);
+            foreach (TrackBlock block in topSurfaceBuffer)
+            {
+                if (block == null || !block.gameObject.activeInHierarchy) continue;
+                Renderer renderer = block.GetComponent<Renderer>();
+                if (renderer == null || !renderer.enabled) continue;
+
+                Bounds b = renderer.bounds;
+                float topY = b.max.y + LocalYToWorld(block.transform, block.Height - block.transform.localPosition.y).y;
+                Bounds top = new Bounds(new Vector3(b.center.x, topY, b.center.z), new Vector3(b.size.x, 0f, b.size.z));
+
+                if (!any) { topSurface = top; any = true; }
+                else topSurface.Encapsulate(top);
+            }
+            topSurfaceBuffer.Clear();
+
+            return any;
+        }
+
         /// Whether a track starting at this cell belongs to the given
         /// SubLevel - -1 (or a level without SubLevels) means the one
         /// being edited (PathGrid.IsInActiveSubLevel).

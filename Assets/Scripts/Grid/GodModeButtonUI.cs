@@ -1,3 +1,4 @@
+using MarbleOrchestra.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -27,9 +28,6 @@ namespace MarbleOrchestra.Grid
         [SerializeField, Min(20f)] private float hotspotSize = 150f;
         [Tooltip("Seconds the confirmation text stays visible (it fades out over the last third).")]
         [SerializeField, Min(0.1f)] private float feedbackDuration = 1.6f;
-
-        private const string SolvedText = "Godmode: Level gelöst";
-        private const string FailedText = "Godmode: keine vollständige Lösung gefunden";
 
         private CanvasScaler canvasScaler;
         private RectTransform hotspotRect;
@@ -76,7 +74,7 @@ namespace MarbleOrchestra.Grid
             if (marbleController == null) return;
 
             bool solved = marbleController.GodModeSolveLevel();
-            ShowFeedback(solved ? SolvedText : FailedText, solved);
+            ShowFeedback(Loc.Get(solved ? LocKey.GodModeSolved : LocKey.GodModeFailed), solved);
         }
 
         private void ShowFeedback(string text, bool success)

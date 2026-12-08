@@ -407,9 +407,14 @@ namespace MarbleOrchestra.Grid
         {
             pose = default;
 
-            // Final bounds, not the current ones: at this moment the blocks
+            // Final heights, not the current ones: at this moment the blocks
             // may already have been snapped flat for GrowToGameplay.
-            if (terrain == null || !terrain.TryGetTracksTopHeights(out Bounds bounds, out _, subLevelIndex)) return false;
+            // Framed is only the SubLevel's TOP SURFACE (every block incl.
+            // filler/blocked cells, but without the block columns below):
+            // horizontally it spans leftmost to rightmost block with
+            // `padding` to each screen edge, vertically it is centered in
+            // the free band - however deep the staircase reaches.
+            if (terrain == null || !terrain.TryGetSubLevelTopSurface(out Bounds bounds, subLevelIndex)) return false;
 
             Quaternion rotation = Quaternion.Euler(pitchDegrees, yawDegrees, 0f);
             BoundsCameraMath.Extents extents = BoundsCameraMath.MeasureExtents(bounds, rotation);
@@ -420,8 +425,22 @@ namespace MarbleOrchestra.Grid
             float bottomRef = GameViewLayout.BottomReservedRef;
             float freeFraction = Mathf.Max(0.3f, 1f - (topRef + bottomRef) / screenHeightRef);
 
+            // Width decides; the vertical term only keeps an unusually deep
+            // (front-to-back) top surface from spilling under the UI.
             float orthographicSize = Mathf.Max((extents.Up + padding) / freeFraction, (extents.Right + padding) / aspect);
-            float distance = extents.Forward + forwardClearance;
+
+            // Depth/clipping still from the full block columns, so nothing
+            // below the top surface gets cut by the near/far planes -
+            // measured from the top surface's center, the framed point.
+            Vector3 forward = rotation * Vector3.forward;
+            float forwardReach = extents.Forward;
+            if (terrain.TryGetTracksTopHeights(out Bounds columns, out _, subLevelIndex))
+            {
+                columns.Encapsulate(bounds);
+                foreach (Vector3 corner in BoundsCameraMath.EnumerateCorners(columns))
+                    forwardReach = Mathf.Max(forwardReach, Mathf.Abs(Vector3.Dot(corner - bounds.center, forward)));
+            }
+            float distance = forwardReach + forwardClearance;
 
             // Same shift as CameraFitter: the track sits in the middle of
             // the free band, (bottom - top) / 2 reference pixels above the
@@ -429,7 +448,7 @@ namespace MarbleOrchestra.Grid
             Vector3 up = rotation * Vector3.up;
             float shift = (bottomRef - topRef) / screenHeightRef * orthographicSize;
 
-            WidenClipRangeFor(extents.Forward);
+            WidenClipRangeFor(forwardReach);
 
             pose = SlideFocusToHeight(new CameraPose(bounds.center - up * shift, rotation, orthographicSize, distance), bounds.max.y);
             return true;
