@@ -11,9 +11,9 @@ namespace MarbleOrchestra.Grid
     /// instrument still drives the visuals, but neither the content asset
     /// nor the block prefab knows anything about them.
     /// SubLevelColorFlash: every TrackBlock of the triggering cell's
-    /// SubLevel that carries a rail (real track and preview blocks - not
-    /// the filler terrain of free or blocked cells) jumps to the flash
-    /// color and lerps back to its own base color over the effect's
+    /// SubLevel (track, preview and filler blocks alike - except blocked
+    /// cells) jumps to the
+    /// flash color and lerps back to its own base color over the effect's
     /// duration. A new trigger in the same SubLevel restarts the flash.
     /// BlockColorFlash: the same flash, limited to the triggering cell's
     /// own block(s).
@@ -102,9 +102,10 @@ namespace MarbleOrchestra.Grid
             flash.Duration = effect.Duration;
             flash.Elapsed = 0f;
             // Re-collected on every trigger - tracks are rebuilt between
-            // plays. Rail blocks only: the filler terrain of free and
-            // blocked cells keeps its color.
-            spawner.CollectBlocksInArea(area, flash.Blocks, includeFiller: false);
+            // plays. Every block of the area flashes, the filler terrain
+            // of free cells included - only blocked cells keep their color.
+            spawner.CollectBlocksInArea(area, flash.Blocks);
+            flash.Blocks.RemoveAll(b => b == null || grid.IsBlocked(b.Definition.Coord));
             Apply(flash, 0f);
         }
 

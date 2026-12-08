@@ -85,7 +85,10 @@ namespace MarbleOrchestra.Grid.Editor
 
         private const float SidePanelWidth = 300f; // fixed left column width, identical for all tabs
 
-        private Color customBackgroundColor = new Color(0.15f, 0.15f, 0.15f);
+        // Cards have no background color of their own any more - block
+        // colors belong to the cell (Visuals tab). New pipes still get this
+        // neutral value, which nothing renders.
+        private readonly Color customBackgroundColor = new Color(0.15f, 0.15f, 0.15f);
 
         private bool useCustomContent;
         private AudioClip customClip;
@@ -98,7 +101,6 @@ namespace MarbleOrchestra.Grid.Editor
         private int? selectedCellIndex; // sole selected cell in the Pipe layer, awaiting attribute toggles - see DrawCellAttributesPanel
         private readonly HashSet<int> selectedCellIndices = new HashSet<int>(); // authoritative selection (see 0051) - kept in sync with selectedCellIndex via SelectSingleCell/SoleSelectedIndex
         private int? pipeDragCandidateIndex; // cell pressed in the Pipe layer, may turn into a swap-drag - see HandlePipeCellDragStart
-        private Color multiEditBackgroundColor = new Color(0.15f, 0.15f, 0.15f);
         private Sprite multiEditSprite;
         private Color multiEditBlockColor = new Color(0.30f, 0.45f, 0.20f); // matches TrackBlockSpawner's own default terrain color (see 0032)
 
@@ -599,8 +601,6 @@ namespace MarbleOrchestra.Grid.Editor
             EditorGUILayout.LabelField("Pipe Patterns", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox("Drag a pattern onto a cell to place it, or the Blocked tile to mark it unbuildable. Drag an already-placed cell onto another to swap them. Click a cell to select it and toggle its attributes below. Shift/Ctrl-click to add or remove cells from a multi-selection and edit shared attributes for all of them at once. Right-click a cell to clear it (a blocked cell unblocks, an empty cell gets blocked).", MessageType.None);
 
-            customBackgroundColor = EditorGUILayout.ColorField("New Pipe Color", customBackgroundColor);
-
             DrawPatternGrid();
 
             EditorGUILayout.Space();
@@ -838,12 +838,7 @@ namespace MarbleOrchestra.Grid.Editor
         {
             EditorGUILayout.Space();
             EditorGUILayout.LabelField($"Multi Edit ({selectedCellIndices.Count} Zellen)", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox("Wird auf alle ausgewählten Zellen mit Pipe angewendet (Bild zusätzlich auf blockierte Zellen). Background Color färbt die Karte (und ihren 3D-Block, solange im Visuals-Reiter keine Basisfarbe gesetzt ist). 3D-Blockfarben werden im Visuals-Reiter gepflegt.", MessageType.None);
-
-            EditorGUILayout.BeginHorizontal();
-            multiEditBackgroundColor = EditorGUILayout.ColorField("Background Color", multiEditBackgroundColor);
-            if (GUILayout.Button("Apply", GUILayout.Width(50))) ApplyBackgroundColorToSelection(multiEditBackgroundColor);
-            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.HelpBox("Wird auf alle ausgewählten Zellen mit Pipe angewendet (Bild zusätzlich auf blockierte Zellen). Blockfarben gehören zur Zelle und werden im Visuals-Reiter gepflegt.", MessageType.None);
 
             EditorGUILayout.BeginHorizontal();
             multiEditSprite = (Sprite)EditorGUILayout.ObjectField("Image", multiEditSprite, typeof(Sprite), false);
@@ -901,28 +896,6 @@ namespace MarbleOrchestra.Grid.Editor
             Repaint();
         }
 
-        /// Sets BackgroundColor on every selected cell that has a placed
-        /// pipe, preserving that cell's own connections/role/locked/image -
-        /// blocked or empty cells in the selection are skipped since they
-        /// hold no PipeDefinition to recolor.
-        private void ApplyBackgroundColorToSelection(Color color)
-        {
-            Undo.RecordObject(level, "Set Background Color (Multi)");
-            bool changed = false;
-            foreach (int index in selectedCellIndices)
-            {
-                if (level.IsBlockedAt(index) || index >= level.Pipes.Count || level.Pipes[index] == null) continue;
-                PipeDefinition pipe = level.Pipes[index];
-                PipeDefinition updated = GetOrCreateCustomPipe(pipe.Connections, color, pipe.Role, pipe.Locked, pipe.CardImage);
-                level.SetPipeAt(index, updated);
-                changed = true;
-            }
-
-            if (!changed) return;
-            EditorUtility.SetDirty(level);
-            Repaint();
-        }
-
         /// Sets the card image on every selected cell - a pipe cell's
         /// CardImage or a blocked cell's CardLook image (see
         /// DrawCardLookFields/DrawBlockedLookFields), whichever applies.
@@ -951,35 +924,26 @@ namespace MarbleOrchestra.Grid.Editor
             Repaint();
         }
 
-        /// Sets the 3D TrackBlock color override on every selected cell
-        /// that holds NO card (see LevelData.SetBlockColorOverrideAt/0050)
-        /// - a blocked or empty cell still gets its own filler block in
-        /// the 3D view and has no card to take a color from. Cells WITH a
-        /// card are skipped on purpose: their block color comes from the
-        /// card itself (see PathGrid.GetBlockColorOverride), so writing an
-        /// override there would silently do nothing - use Background Color
-        /// above to recolor those, which recolors card and block together.
-        /// color null clears the override instead (see "Clear Block Color").
+        /// Sets the block color on every selected cell (see
+        /// LevelData.SetBlockColorOverrideAt/0050) - with or without a
+        /// card, the color belongs to the cell. color null clears it
+        /// instead (see "Clear Block Color").
         private void ApplyBlockColorToSelection(Color? color)
         {
+            if (selectedCellIndices.Count == 0) return;
+
             Undo.RecordObject(level, "Set Block Color (Multi)");
-            bool changed = false;
             foreach (int index in selectedCellIndices)
             {
-                if (HasCardAt(index)) continue;
                 level.SetBlockColorOverrideAt(index, color);
-                changed = true;
             }
 
-            if (!changed) return;
             EditorUtility.SetDirty(level);
             Repaint();
         }
 
         /// True when this cell holds a placed card - i.e. it is not
-        /// blocked and has a PipeDefinition. The cells whose 3D block
-        /// color is derived from the card rather than from the per-cell
-        /// override (see PathGrid.GetBlockColorOverride).
+        /// blocked and has a PipeDefinition.
         private bool HasCardAt(int index)
         {
             return !level.IsBlockedAt(index) && index < level.Pipes.Count && level.Pipes[index] != null;
@@ -1095,34 +1059,13 @@ namespace MarbleOrchestra.Grid.Editor
             }
         }
 
-        /// Read-only counterpart to DrawBlockColorOverrideField for a cell
-        /// that HOLDS a card: its 3D block simply takes the card's own
-        /// face color (see PathGrid.GetBlockColorOverride), so the color
-        /// is shown here for reference rather than as an editable
-        /// override - recoloring the card (Background Color, above)
-        /// recolors its block with it.
-        private void DrawCardDerivedBlockColorInfo(int index, PipeDefinition pipe)
-        {
-            if (pipe == null) return;
-
-            using (new EditorGUI.DisabledScope(true))
-            {
-                EditorGUILayout.ColorField("Block Color (3D)", ResolveEditorBlockColor(index));
-            }
-
-            EditorGUILayout.HelpBox("Ohne Basisfarbe kommt die 3D-Blockfarbe von der Karte selbst (Background Color, Pipe-Reiter) und wandert mit ihr mit. Eine Basisfarbe des SubLevels (oben) ersetzt sie.", MessageType.None);
-        }
-
-        /// A toggle-gated color field for this cell's 3D TrackBlock color
-        /// override (see LevelData.SetBlockColorOverrideAt/0050): off
-        /// leaves the cell at "not set" (null), so TrackBlockSpawner falls
-        /// back to its own global terrain color for this cell's filler
-        /// block.
-        /// Only shown for cells WITHOUT a card (blocked ones, which still
-        /// get a filler block in the 3D view): a cell holding a card takes
-        /// its block color from that card instead, so there is nothing to
-        /// override there - see PathGrid.GetBlockColorOverride and
-        /// DrawCardDerivedBlockColorInfo.
+        /// A toggle-gated color field for this cell's own block color (see
+        /// LevelData.SetBlockColorOverrideAt/0050) - for EVERY cell, with
+        /// or without a card: the color belongs to the cell, a card lying
+        /// on it never overrides it. Off leaves the cell at "not set"
+        /// (null) and shows the color it resolves to instead (instrument
+        /// color, SubLevel default color or global terrain color - see
+        /// LevelData.ResolveCellBlockColor).
         private void DrawBlockColorOverrideField(int index)
         {
             Color? current = level.GetBlockColorOverrideAt(index);
@@ -1138,10 +1081,16 @@ namespace MarbleOrchestra.Grid.Editor
                     level.SetBlockColorOverrideAt(index, null);
                     EditorUtility.SetDirty(level);
                 }
+
+                using (new EditorGUI.DisabledScope(true))
+                {
+                    EditorGUILayout.ColorField(new GUIContent("Block Color", BlockColorSourceLabel(index)), ResolveEditorBlockColor(index));
+                }
+                EditorGUILayout.LabelField(BlockColorSourceLabel(index), EditorStyles.miniLabel);
                 return;
             }
 
-            Color newValue = EditorGUILayout.ColorField("Block Color (3D)", current ?? Color.white);
+            Color newValue = EditorGUILayout.ColorField("Block Color", current ?? ResolveEditorBlockColor(index));
             if (!hadOverride || newValue != current.Value)
             {
                 Undo.RecordObject(level, "Set Block Color");
@@ -1202,14 +1151,14 @@ namespace MarbleOrchestra.Grid.Editor
             EditorUtility.SetDirty(level);
         }
 
-        /// Base 3D block color per SubLevel (plus the level-wide one for
-        /// cells outside every SubLevel). When set it replaces the cards'
-        /// own colors in that area - a card-less cell's own Block Color
-        /// still wins (see PathGrid.GetBlockColorOverride). It is also the
-        /// color a Color Flash lerps back to.
+        /// Default block color per SubLevel (plus the level-wide one for
+        /// cells outside every SubLevel) - every cell of that area gets it,
+        /// in the 2D planning view and in 3D, unless the cell resolves to
+        /// an instrument color or has its own Custom Block Color (see
+        /// LevelData.ResolveCellBlockColor).
         private void DrawBaseColorPanel()
         {
-            EditorGUILayout.LabelField(new GUIContent("Basisfarbe & Material Trackblocks", "Basisfarbe: ersetzt die Kartenfarben der 3D-Blöcke im jeweiligen Bereich. Eine eigene Block Color einer Zelle ohne Karte hat Vorrang.\nMaterial: ersetzt Farbe/Kartenfarben des Blockkörpers; eine gesetzte Basisfarbe (bzw. Block Color) tönt es ein.\nRille: eigenes Material für die Rille, leer = globale Rillenfarbe."), EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(new GUIContent("Default-Farbe & Material Trackblocks", "Default-Farbe: Farbe aller Zellen des Bereichs (2D-Planung und 3D). Instrumentenzellen (Content + Color Flash) bekommen ihre Flash-Farbe, eine eigene Block Color einer Zelle hat immer Vorrang.\nMaterial: Material des Blockkörpers; die aufgelöste Zellfarbe tönt es ein.\nRille: eigenes Material für die Rille, leer = globale Rillenfarbe."), EditorStyles.boldLabel);
 
             for (int i = 0; i < level.SubLevels.Count; i++)
             {
@@ -1345,14 +1294,7 @@ namespace MarbleOrchestra.Grid.Editor
             int index = selectedCellIndex.Value;
             EditorGUILayout.LabelField($"Zelle {index % level.Width},{index / level.Width}", EditorStyles.miniLabel);
 
-            if (HasCardAt(index))
-            {
-                DrawCardDerivedBlockColorInfo(index, level.Pipes[index]);
-            }
-            else
-            {
-                DrawBlockColorOverrideField(index);
-            }
+            DrawBlockColorOverrideField(index);
 
             if (level.IsBlockedAt(index)) return; // a blocked cell never carries a track, so it can't trigger an effect
 
@@ -1384,7 +1326,7 @@ namespace MarbleOrchestra.Grid.Editor
             EditorGUILayout.Space();
             EditorGUILayout.LabelField($"Multi Edit ({selectedCellIndices.Count} Zellen)", EditorStyles.boldLabel);
 
-            EditorGUILayout.HelpBox("Block Color greift nur auf Zellen ohne Karte (Karten-Zellen: Basisfarbe oben oder Kartenfarbe).", MessageType.None);
+            EditorGUILayout.HelpBox("Block Color gilt für die Zelle selbst - egal ob dort eine Karte liegt.", MessageType.None);
             EditorGUILayout.BeginHorizontal();
             multiEditBlockColor = EditorGUILayout.ColorField("Block Color", multiEditBlockColor);
             if (GUILayout.Button("Apply", GUILayout.Width(50))) ApplyBlockColorToSelection(multiEditBlockColor);
@@ -1418,24 +1360,18 @@ namespace MarbleOrchestra.Grid.Editor
             Repaint();
         }
 
-        /// The color this cell's 3D block will get - mirrors
-        /// PathGrid.GetBlockColorOverride (card-less override > SubLevel
-        /// base color > card color > spawner terrain color) on the
-        /// authored data, for the Visuals layer's preview strip.
+        /// The color this cell's block will get - mirrors
+        /// PathGrid.GetBlockColorOverride (Custom Block Color > instrument
+        /// color > SubLevel default color > spawner terrain color) on the
+        /// authored data, for the editor grid's card faces and the Visuals
+        /// layer's preview strip. Never depends on the card lying there.
         private Color ResolveEditorBlockColor(int index)
         {
-            bool hasCard = HasCardAt(index);
-            if (!hasCard)
-            {
-                Color? cellOverride = level.GetBlockColorOverrideAt(index);
-                if (cellOverride.HasValue) return cellOverride.Value;
-            }
+            Color? resolved = level.ResolveCellBlockColor(index, SubLevelIndexAt(index));
+            if (resolved.HasValue) return resolved.Value;
 
-            Color? baseColor = level.ResolveBlockBaseColor(SubLevelIndexAt(index));
-            if (baseColor.HasValue) return baseColor.Value;
-
-            // A Visuals-tab body material replaces the card colors (see
-            // 0074) - show its own color for the preview strip.
+            // A Visuals-tab body material without a tint (see 0074) - show
+            // its own color.
             Material material = level.ResolveBlockSettings(SubLevelIndexAt(index)).Material;
             if (material != null)
             {
@@ -1443,7 +1379,16 @@ namespace MarbleOrchestra.Grid.Editor
                 if (material.HasProperty("_Color")) return material.color;
             }
 
-            return hasCard ? level.Pipes[index].BackgroundColor : DefaultTerrainColor;
+            return DefaultTerrainColor;
+        }
+
+        /// Where a cell's block color comes from, for the Selected Cell panel.
+        private string BlockColorSourceLabel(int index)
+        {
+            if (level.GetBlockColorOverrideAt(index).HasValue) return "Quelle: eigene Zellfarbe";
+            if (level.GetInstrumentColorAt(index).HasValue) return "Quelle: Instrumentfarbe (Color Flash)";
+            if (level.ResolveBlockBaseColor(SubLevelIndexAt(index)).HasValue) return "Quelle: Default-Farbe des SubLevels";
+            return "Quelle: globale Terrain-Farbe";
         }
 
         private int SubLevelIndexAt(int index)
@@ -1552,7 +1497,9 @@ namespace MarbleOrchestra.Grid.Editor
             PipeDefinition pipe = isBlocked || index >= level.Pipes.Count ? null : level.Pipes[index];
             CellContentDefinition content = isBlocked || index >= level.Contents.Count ? null : level.Contents[index];
 
-            Color background = pipe != null ? pipe.BackgroundColor : new Color(0.18f, 0.18f, 0.18f);
+            // Card faces show the CELL's block color, like the game does -
+            // a card has no background color of its own.
+            Color background = pipe != null ? ResolveEditorBlockColor(index) : new Color(0.18f, 0.18f, 0.18f);
 
             if (pipe != null)
             {
@@ -1617,7 +1564,7 @@ namespace MarbleOrchestra.Grid.Editor
                 DrawBlockedOverlay(rect, blockedLook != null ? 0.25f : 0.6f);
             }
 
-            if (activeLayer == PaintLayer.Visuals && !isBlocked)
+            if (activeLayer == PaintLayer.Visuals)
             {
                 DrawBlockColorStrip(rect, index);
             }

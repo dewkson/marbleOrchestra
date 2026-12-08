@@ -281,9 +281,18 @@ namespace MarbleOrchestra.Grid
 
             Mesh mesh = new Mesh { name = "TrackBlock" };
             mesh.SetVertices(vertices);
-            mesh.subMeshCount = 2; // 0 = shoulders/walls/skirts/bottom (`material`), 1 = the groove itself (`grooveMaterial`) - see IBlockProfile.IsGrooveSegment
-            mesh.SetTriangles(mainTriangles, 0);
-            mesh.SetTriangles(grooveTriangles, 1);
+            if (grooveOnly)
+            {
+                // Just the rollable groove (see GrooveOnly) - one submesh.
+                mesh.subMeshCount = 1;
+                mesh.SetTriangles(grooveTriangles, 0);
+            }
+            else
+            {
+                mesh.subMeshCount = 2; // 0 = shoulders/walls/skirts/bottom (`material`), 1 = the groove itself (`grooveMaterial`) - see IBlockProfile.IsGrooveSegment
+                mesh.SetTriangles(mainTriangles, 0);
+                mesh.SetTriangles(grooveTriangles, 1);
+            }
             mesh.RecalculateNormals();
             Vector3[] normals = SanitizeNormals(mesh.normals);
             mesh.normals = normals;
@@ -293,7 +302,12 @@ namespace MarbleOrchestra.Grid
             mesh.RecalculateBounds();
 
             meshFilter.sharedMesh = mesh;
-            meshCollider.sharedMesh = mesh;
+            // A groove-only block (see GrooveOnly) is a planning-view
+            // picture, never rolled on - and may well have no triangles at
+            // all (e.g. still on its default flat profile), which PhysX
+            // rejects as a collision mesh.
+            meshCollider.sharedMesh = grooveOnly ? null : mesh;
+            if (grooveOnly) meshCollider.enabled = false;
             meshCollider.sharedMaterial = LowFrictionMaterial();
 
             ApplyMaterial();
@@ -649,12 +663,33 @@ namespace MarbleOrchestra.Grid
             CacheComponents();
             if (material == null) return;
             Material groove = grooveMaterial != null ? grooveMaterial : material;
+            if (grooveOnly)
+            {
+                meshRenderer.sharedMaterials = new[] { flatShaded ? FlatShading.GetFlat(groove) : groove };
+                return;
+            }
             meshRenderer.sharedMaterials = flatShaded
                 ? new[] { FlatShading.GetFlat(material), FlatShading.GetFlat(groove) }
                 : new[] { material, groove };
         }
 
         private bool flatShaded;
+        private bool grooveOnly;
+
+        /// Builds and renders only the rollable groove, no body - used by
+        /// the planning view's cards (see TrackBlockSpawner.BuildCardBlock),
+        /// which show just their pipe shape on top of the cell's own base
+        /// block, so the card itself has no color of its own.
+        public bool GrooveOnly
+        {
+            get => grooveOnly;
+            set
+            {
+                if (grooveOnly == value) return;
+                grooveOnly = value;
+                Rebuild();
+            }
+        }
 
         /// Renders with FlatShading's light-independent copies of Material/
         /// GrooveMaterial instead of the originals (see 0077) - kept across

@@ -59,7 +59,7 @@ namespace MarbleOrchestra.Grid
         [Tooltip("This SubLevel's own Takt in steps - e.g. a short kick loop next to a longer melody. 0 = use the level's Takt (LevelData.LoopLengthSteps). Every track starts on the same beat 0, so SubLevels whose Takte are multiples of each other always share a downbeat.")]
         [SerializeField] private int loopLengthSteps;
 
-        [Tooltip("Optional base color for every 3D TrackBlock in this SubLevel (see 0068) - wins over the cards' own colors, a per-cell Block Color still wins over it. Also the color a Color Flash lerps back to.")]
+        [Tooltip("Default color of every TrackBlock in this SubLevel (2D planning and 3D play, see 0068) - an instrument cell's color and a per-cell Custom Block Color win over it.")]
         [SerializeField] private BlockColorSettings blockColors = new BlockColorSettings();
 
         [Tooltip("Optional icon of this SubLevel (e.g. its instrument, see 0073) - shown in the in-game progress bar (SubLevelProgressUI): grayscale while unsolved, in full color once solved.")]
@@ -122,7 +122,7 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private bool showPipesOnImageCards = true;
         [Tooltip("Optional picture + frame per blocked cell (see 0030), shown in the 2D planning view. Entries for non-blocked cells are ignored.")]
         [SerializeField] private List<CardLook> blockedLooks = new List<CardLook>();
-        [Tooltip("Optional per-cell 3D TrackBlock color override (see 0050) - replaces TrackBlockSpawner's global terrain color for this cell's 3D block/filler. Null = use the spawner's default.")]
+        [Tooltip("Optional per-cell TrackBlock color (see 0050) - bound to the cell, not to the card lying on it; wins over the instrument color and the SubLevel's default color (see ResolveCellBlockColor). Null = not set.")]
         [SerializeField] private List<ColorOverride> blockColorOverrides = new List<ColorOverride>();
         [Tooltip("Optional per-cell visual effect (see 0068), fired when the marble triggers this cell's block - authored in the Level Grid Editor's Visuals tab, independent of the cell's content. Type None = no effect.")]
         [SerializeField] private List<CellVisualEffect> visualEffects = new List<CellVisualEffect>();
@@ -259,9 +259,9 @@ namespace MarbleOrchestra.Grid
             blockedLooks[index] = image != null ? new CardLook(image) : null;
         }
 
-        /// This cell's manually-set 3D block color override (see 0050) -
-        /// null if none was set, in which case TrackBlockSpawner falls back
-        /// to its own global terrain color for this cell's block/filler.
+        /// This cell's manually-set block color (see 0050) - null if none
+        /// was set. Applies to every cell, with or without a card (see
+        /// ResolveCellBlockColor).
         public Color? GetBlockColorOverrideAt(int index)
         {
             if (index < 0 || index >= blockColorOverrides.Count) return null;
@@ -277,6 +277,37 @@ namespace MarbleOrchestra.Grid
         {
             if (index < 0 || index >= blockColorOverrides.Count) return;
             blockColorOverrides[index] = color.HasValue ? new ColorOverride(color.Value) : null;
+        }
+
+        /// The color of an instrument cell (see 0071): a cell with content
+        /// whose visual effect is a color flash shows that flash color -
+        /// in the 2D planning view (outline/fill) and as its block color
+        /// in both views. Null for every other cell. Always opaque.
+        public Color? GetInstrumentColorAt(int index)
+        {
+            if (IsBlockedAt(index) || index < 0 || index >= contents.Count || contents[index] == null) return null;
+            CellVisualEffect effect = GetVisualEffectAt(index);
+            if (effect == null || !CellVisualEffect.IsColorFlash(effect.Type)) return null;
+            Color color = effect.FlashColor;
+            color.a = 1f;
+            return color;
+        }
+
+        /// The block color of a cell - bound to the CELL, never to the
+        /// card lying on it. Highest priority first:
+        /// 1. the cell's own Custom Block Color (Visuals tab),
+        /// 2. its instrument color (GetInstrumentColorAt),
+        /// 3. its SubLevel's default color (or the level-wide one),
+        /// null = TrackBlockSpawner's global terrain color.
+        public Color? ResolveCellBlockColor(int index, int subLevelIndex)
+        {
+            Color? cellOverride = GetBlockColorOverrideAt(index);
+            if (cellOverride.HasValue) return cellOverride;
+
+            Color? instrument = GetInstrumentColorAt(index);
+            if (instrument.HasValue) return instrument;
+
+            return ResolveBlockBaseColor(subLevelIndex);
         }
 
         /// This cell's visual effect (see 0068), or null if it has none.

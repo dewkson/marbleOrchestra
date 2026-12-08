@@ -26,13 +26,6 @@ namespace MarbleOrchestra.Grid
         [SerializeField, Range(0f, 1f)] private float coveredContentIconAlpha = 0.85f;
         [Tooltip("Über allen Karten-Renderern (max. 5), aber unter einer gezogenen Karte (+100).")]
         [SerializeField] private int contentIconSortingOrder = 10;
-        [Header("Instrument Outline (see 0071)")]
-        [Tooltip("Wie weit die Färbung des Instrumentenfelds über die Kartenkante hinaus in die Fuge zwischen den Zellen ragt (in Kartengrößen) - dieser Teil ist immer voll sichtbar.")]
-        [SerializeField, Range(0f, 0.2f)] private float instrumentOutlineOutset = 0.05f;
-        [Tooltip("Unter allen Karten-Renderern (min. -1), über dem freien 15-Puzzle-Slot (-21): eine darüberliegende Karte zeigt sie durch ihren transparenten Rahmen.")]
-        [SerializeField] private int instrumentOutlineSortingOrder = -5;
-        [Tooltip("Deckkraft der Pipekarten-Rahmen, damit die Umrandung darunter erkennbar bleibt (1 = deckend).")]
-        [SerializeField, Range(0f, 1f)] private float cardFrameAlpha = 0.55f;
 
         private PathPipe[,] pipes;
         private CellContentDefinition[,] contents;
@@ -40,8 +33,7 @@ namespace MarbleOrchestra.Grid
         private PipeVisual[,] blockedVisuals; // one per blocked cell, with or without a picture (see 0030/0054) - purely decorative, no collider
         private PipeVisual[,] slotVisuals; // 15-Puzzle only (see 0067): an empty slot under every buildable cell, drawn below the cards so it only shows where a cell is free - no collider
         private SpriteRenderer[,] contentIcons; // instrument icon per content cell (see 0069) - bound to the cell like the content itself, so it stays put while cards swap/slide underneath; no collider
-        private GameObject[,] instrumentOutlines; // flash-colored rim per instrument cell (see 0071) - bound to the cell, drawn below the cards; no collider
-        private GameObject[,] instrumentFills; // the outline's center (see 0071/0077) - sunk below the card blocks, only shown on a free cell (UpdateFreeCellVisuals)
+        private GameObject[,] cellBases; // fixed anchor per cell for its base block in the cell's own color (see CreateCellBase) - bound to the cell, never moves with a card
         private int activeSubLevelIndex;
         private int highestReachedSubLevelIndex; // stays put when stepping back, so SubLevels already reached keep validating/playing (see IsInUnlockedSubLevel)
 
@@ -209,8 +201,7 @@ namespace MarbleOrchestra.Grid
                     if (blockedVisuals != null && blockedVisuals[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, blockedVisuals[x, y].transform));
                     if (slotVisuals != null && slotVisuals[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, slotVisuals[x, y].transform));
                     if (contentIcons != null && contentIcons[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, contentIcons[x, y].transform));
-                    if (instrumentOutlines != null && instrumentOutlines[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, instrumentOutlines[x, y].transform));
-                    if (instrumentFills != null && instrumentFills[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, instrumentFills[x, y].transform));
+                    if (cellBases != null && cellBases[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, cellBases[x, y].transform));
                     if (pipes[x, y] != null) into.Add(new KeyValuePair<Vector2Int, Transform>(coord, pipes[x, y].transform));
                 }
             }
@@ -252,11 +243,8 @@ namespace MarbleOrchestra.Grid
                     SpriteRenderer contentIcon = contentIcons != null ? contentIcons[x, y] : null;
                     if (contentIcon != null) contentIcon.gameObject.SetActive(active);
 
-                    GameObject outline = instrumentOutlines != null ? instrumentOutlines[x, y] : null;
-                    if (outline != null) outline.SetActive(active);
-
-                    GameObject fill = instrumentFills != null ? instrumentFills[x, y] : null;
-                    if (fill != null) fill.SetActive(active);
+                    GameObject cellBase = cellBases != null ? cellBases[x, y] : null;
+                    if (cellBase != null) cellBase.SetActive(active);
 
                     PathPipe pipe = pipes[x, y];
                     if (pipe == null) continue;
@@ -267,12 +255,9 @@ namespace MarbleOrchestra.Grid
             UpdateFreeCellVisuals();
         }
 
-        /// The empty 15-Puzzle slot and an instrument cell's colored center
-        /// only show on a free cell of the active SubLevel (see 0077):
-        /// both lie below the card blocks, but a block's groove dips deeper
-        /// than they do, so a card lying on them wouldn't cover them
-        /// completely. Runs after every visibility change and every move
-        /// (Revalidate).
+        /// The empty 15-Puzzle slot only shows on a free cell of the active
+        /// SubLevel (see 0077). Runs after every visibility change and
+        /// every move (Revalidate).
         private void UpdateFreeCellVisuals()
         {
             if (pipes == null) return;
@@ -288,9 +273,6 @@ namespace MarbleOrchestra.Grid
 
                     PipeVisual slotVisual = slotVisuals != null ? slotVisuals[x, y] : null;
                     if (slotVisual != null) slotVisual.gameObject.SetActive(show);
-
-                    GameObject fill = instrumentFills != null ? instrumentFills[x, y] : null;
-                    if (fill != null) fill.SetActive(show);
                 }
             }
         }
@@ -371,8 +353,7 @@ namespace MarbleOrchestra.Grid
             blockedVisuals = new PipeVisual[Width, Height];
             slotVisuals = new PipeVisual[Width, Height];
             contentIcons = new SpriteRenderer[Width, Height];
-            instrumentOutlines = new GameObject[Width, Height];
-            instrumentFills = new GameObject[Width, Height];
+            cellBases = new GameObject[Width, Height];
             bool fifteenPuzzle = IsFifteenPuzzle;
 
             for (int y = 0; y < Height; y++)
@@ -380,6 +361,7 @@ namespace MarbleOrchestra.Grid
                 for (int x = 0; x < Width; x++)
                 {
                     int index = y * Width + x;
+                    cellBases[x, y] = CreateCellBase(new Vector2Int(x, y));
                     bool isBlocked = levelData.IsBlockedAt(index);
                     blocked[x, y] = isBlocked;
                     if (isBlocked)
@@ -394,12 +376,6 @@ namespace MarbleOrchestra.Grid
                         contentIcons[x, y] = CreateContentIcon(new Vector2Int(x, y), contents[x, y].Icon);
                     }
 
-                    CellVisualEffect effect = levelData.GetVisualEffectAt(index);
-                    if (contents[x, y] != null && effect != null && CellVisualEffect.IsColorFlash(effect.Type))
-                    {
-                        instrumentOutlines[x, y] = CreateInstrumentOutline(new Vector2Int(x, y), effect.FlashColor);
-                        instrumentFills[x, y] = CreateInstrumentFill(new Vector2Int(x, y), effect.FlashColor);
-                    }
                     PipeDefinition definition = index < levelData.Pipes.Count ? levelData.Pipes[index] : null;
 
                     // 15-Puzzle (see 0065): a cell without a card stays
@@ -450,54 +426,18 @@ namespace MarbleOrchestra.Grid
             return level.GetHeightOverrideAt(coord.y * Width + coord.x);
         }
 
-        /// The 3D block color for this cell (see 0050) - null means "no
-        /// color of its own", i.e. TrackBlockSpawner falls back to its
-        /// global terrain color.
-        ///
-        /// A cell holding a CARD takes that card's own face color
-        /// (PipeDefinition.BackgroundColor), so the 3D block always shows
-        /// the color of whichever card is lying there at the switch to 3D.
-        /// That's deliberately derived rather than stored per cell: the
-        /// card carries its color with it, so moving one in the 2D
-        /// planning view - or shuffling them with Randomize in the level
-        /// editor - can't leave a block colored after a card that has long
-        /// since moved away, and there is no second list to keep in sync.
-        ///
-        /// Only a cell WITHOUT a card - a blocked one, or an empty cell
-        /// that just gets a filler block (0047) - uses the per-cell
-        /// override authored in the Level Grid Editor
-        /// (LevelData.GetBlockColorOverrideAt): there's no card there to
-        /// take a color from, and that terrain stays put anyway.
-        ///
-        /// Since 0068 the owning SubLevel's own base color (Visuals tab,
-        /// LevelData.ResolveBlockBaseColor) sits in between: when set, it
-        /// replaces the card colors of that SubLevel's blocks, but a
-        /// card-less cell's own override still wins over it. Priority:
-        /// card-less cell override > SubLevel base color > card color >
-        /// spawner terrain color (null).
-        /// includeCardColor = false leaves out the last step (the card's
-        /// own color): only an explicitly authored color is returned -
-        /// used to tint a Visuals-tab block material (see 0074), which
-        /// replaces the card colors.
-        public Color? GetBlockColorOverride(Vector2Int coord, bool includeCardColor = true)
+        /// The block color of this cell - null means "no color of its
+        /// own", i.e. TrackBlockSpawner falls back to its global terrain
+        /// color. Bound to the CELL, never to the card lying on it: a card
+        /// takes on the color of whichever cell it is moved to. Priority
+        /// (see LevelData.ResolveCellBlockColor): the cell's own Custom
+        /// Block Color > its instrument color > its SubLevel's default
+        /// color.
+        public Color? GetBlockColorOverride(Vector2Int coord)
         {
             if (level == null || !IsInBounds(coord)) return null;
-
-            PathPipe pipe = pipes != null ? pipes[coord.x, coord.y] : null;
-            bool hasCard = pipe != null && pipe.Definition != null;
-
-            if (!hasCard)
-            {
-                Color? cellOverride = level.GetBlockColorOverrideAt(coord.y * Width + coord.x);
-                if (cellOverride.HasValue) return cellOverride;
-            }
-
-            Color? baseColor = level.ResolveBlockBaseColor(SubLevelIndexOrNone(coord));
-            if (baseColor.HasValue) return baseColor;
-
-            return hasCard && includeCardColor ? pipe.Definition.BackgroundColor : (Color?)null;
+            return level.ResolveCellBlockColor(coord.y * Width + coord.x, SubLevelIndexOrNone(coord));
         }
-
         /// The block look (base color, materials) of this cell's SubLevel,
         /// or the level-wide one (see 0068/0074). Null without a level.
         public BlockColorSettings GetBlockSettings(Vector2Int coord)
@@ -808,70 +748,25 @@ namespace MarbleOrchestra.Grid
             return renderer;
         }
 
-        /// The flash-colored instrument cell (see 0071): one solid square
-        /// in the flash color, bound to the cell like the content icon. It
-        /// reaches a bit past the card edge into the gap between cells, so
-        /// that rim always shows; a free cell shows fully colored, and a
-        /// covering card lets it show through its transparent frame
-        /// (cardFrameAlpha). Drawn below every card renderer, so a dragged
-        /// or covering card never gets painted over.
-        /// Since 0077 the card face is a 3D card block, which a full square
-        /// floating above it would paint over - so this is a ring from the
-        /// outer edge in the gap down to the inner edge of the card frame,
-        /// floating with the card sprites (PipeVisual.OverlayLift). The
-        /// center lives on separately (CreateInstrumentFill) for a free cell.
-        private GameObject CreateInstrumentOutline(Vector2Int coord, Color flashColor)
+        /// Fixed anchor of a cell's own base block in the planning view:
+        /// PlanningCardBlocks puts a flat block in the CELL's color (see
+        /// GetBlockColorOverride) below it - for every cell, free, blocked,
+        /// instrument or covered by a card alike. Bound to the cell like the
+        /// content icon, so the color never moves with a card; the cards
+        /// themselves only carry their frame and groove on top. No collider.
+        private GameObject CreateCellBase(Vector2Int coord)
         {
-            GameObject go = new GameObject($"InstrumentOutline_{coord.x}_{coord.y}");
+            GameObject go = new GameObject($"CellBase_{coord.x}_{coord.y}");
             go.transform.SetParent(transform, false);
-            go.transform.localPosition = CellToLocalPosition(coord) + new Vector3(0f, 0f, -PipeVisual.OverlayLift * cardScale);
+            go.transform.localPosition = CellToLocalPosition(coord);
             go.transform.localScale = Vector3.one * cardScale;
-
-            float inner = 1f - 2f * (level != null ? level.CardBorderThickness : 0f);
-            SpriteRenderer[] strips = new SpriteRenderer[4];
-            PipeVisual.BuildRing(go.transform, "Rim", PipeVisual.GetPixelSprite(), instrumentOutlineSortingOrder, strips);
-            PipeVisual.LayoutRing(strips, InstrumentOutlineSize, inner);
-
-            Color color = OpaqueFlashColor(flashColor);
-            foreach (SpriteRenderer strip in strips) strip.color = color;
             return go;
         }
 
-        /// The center of an instrument cell's colored square (see 0071): a
-        /// free cell (15-Puzzle) still shows fully colored, as before 0077.
-        /// Sunk below the card blocks like the empty slot it lies on, and
-        /// only shown while the cell is free (UpdateFreeCellVisuals).
-        private GameObject CreateInstrumentFill(Vector2Int coord, Color flashColor)
+        /// The fixed base anchor of this cell (see CreateCellBase).
+        public Transform GetCellBase(Vector2Int coord)
         {
-            GameObject go = new GameObject($"InstrumentFill_{coord.x}_{coord.y}");
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = CellToLocalPosition(coord) + new Vector3(0f, 0f, PipeVisual.SlotDepth * cardScale);
-
-            SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
-            renderer.sprite = PipeVisual.GetPixelSprite();
-            renderer.color = OpaqueFlashColor(flashColor);
-            renderer.sortingOrder = instrumentOutlineSortingOrder;
-            float size = InstrumentOutlineSize * cardScale;
-            go.transform.localScale = new Vector3(size, size, 1f);
-            return go;
-        }
-
-        /// Outer edge length of an instrument cell's colored square, in
-        /// card sizes - reaching into the gap between cells, but never into
-        /// a neighbour's cell.
-        private float InstrumentOutlineSize
-        {
-            get
-            {
-                float maxOutset = Mathf.Max(0f, (cellSize / cardScale - 1f) * 0.5f);
-                return 1f + 2f * Mathf.Min(instrumentOutlineOutset, maxOutset);
-            }
-        }
-
-        private static Color OpaqueFlashColor(Color flashColor)
-        {
-            flashColor.a = 1f;
-            return flashColor;
+            return IsInBounds(coord) && cellBases != null && cellBases[coord.x, coord.y] != null ? cellBases[coord.x, coord.y].transform : null;
         }
 
         private PathPipe CreatePipe(Vector2Int coord, PipeDefinition definition)
@@ -892,7 +787,6 @@ namespace MarbleOrchestra.Grid
             collider.size = new Vector3(1f, 1f, 0.1f);
 
             PathPipe pipe = go.AddComponent<PathPipe>();
-            pipe.GetComponent<PipeVisual>().SetFrameAlpha(cardFrameAlpha); // see 0071 - lets an instrument outline show through
             pipe.Initialize(definition, coord, level);
             return pipe;
         }

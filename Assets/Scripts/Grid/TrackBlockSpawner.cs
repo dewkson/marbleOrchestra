@@ -208,12 +208,12 @@ namespace MarbleOrchestra.Grid
         /// finds already reflect their true target shape/height, this only
         /// re-animates their starting position.
         /// Since 0077 the blocks also start out looking exactly like the
-        /// planning view's card blocks - flat shaded (see FlatShading), no
-        /// moss - so the swap from the cards to these blocks can't be seen;
-        /// light and shadow then fade in and the moss grows while the
-        /// blocks rise. The synchronous part up to the first yield (snap
-        /// flat, flat look) runs inside StartCoroutine itself, i.e. in the
-        /// same frame MarbleController hides the card blocks.
+        /// planning view's card blocks - same lit materials, all tops in one
+        /// plane, no moss - so the swap from the cards to these blocks
+        /// can't be seen; the moss then grows while the blocks rise. The
+        /// synchronous part up to the first yield (snap flat) runs inside
+        /// StartCoroutine itself, i.e. in the same frame MarbleController
+        /// hides the card blocks.
         public IEnumerator GrowToGameplay()
         {
             List<TrackBlock> blocks = CollectAllBlocks();
@@ -224,9 +224,7 @@ namespace MarbleOrchestra.Grid
                 Vector3 p = block.transform.localPosition;
                 p.y = flatStartHeight;
                 block.transform.localPosition = p;
-                FlatShading.ApplyFlat(block.gameObject, castShadows: true);
             }
-            FlatShading.SetLitBlend(0f);
             ScaleMoss(moss, 0f);
 
             float elapsed = 0f;
@@ -241,7 +239,6 @@ namespace MarbleOrchestra.Grid
                     p.y = Mathf.Lerp(flatStartHeight, block.Height, f);
                     block.transform.localPosition = p;
                 }
-                FlatShading.SetLitBlend(f);
                 ScaleMoss(moss, f);
 
                 yield return null;
@@ -252,38 +249,33 @@ namespace MarbleOrchestra.Grid
                 Vector3 p = block.transform.localPosition;
                 p.y = block.Height;
                 block.transform.localPosition = p;
-                FlatShading.ApplyLit(block.gameObject);
             }
-            FlatShading.SetLitBlend(1f);
             ScaleMoss(moss, 1f);
         }
 
         /// Reverse of GrowToGameplay: every block sinks from its current
         /// height back to the flat starting surface, so leaving 3D reads as
         /// the track folding back into the 2D plan while the camera swings
-        /// to top-down, instead of the blocks vanishing in one frame. Light
-        /// fades out and the moss shrinks away on the way down (see 0077),
-        /// so the blocks end up looking exactly like the planning view's
-        /// card blocks that replace them. Starts from wherever an
-        /// interrupted GrowToGameplay left the light.
+        /// to top-down, instead of the blocks vanishing in one frame. The
+        /// moss shrinks away on the way down (see 0077), so the blocks end
+        /// up looking exactly like the planning view's card blocks that
+        /// replace them.
         public IEnumerator ShrinkToFlat()
         {
             List<TrackBlock> blocks = CollectAllBlocks();
             List<KeyValuePair<Transform, Vector3>> moss = CollectMoss(blocks);
-            float startBlend = FlatShading.LitBlend;
 
             foreach (TrackBlock block in blocks)
             {
                 // A running Visuals-tab flash (see 0068) overrides the base
-                // color via a property block - it would undo the flat look.
+                // color via a property block - the blocks must end in their
+                // own color, like the card blocks replacing them.
                 if (block.TryGetComponent(out MeshRenderer renderer))
                 {
                     if (emptyProperties == null) emptyProperties = new MaterialPropertyBlock();
                     renderer.SetPropertyBlock(emptyProperties, 0);
                 }
-                FlatShading.ApplyFlat(block.gameObject, castShadows: true);
             }
-            FlatShading.SetLitBlend(startBlend);
 
             float elapsed = 0f;
             while (elapsed < growDuration)
@@ -298,13 +290,10 @@ namespace MarbleOrchestra.Grid
                     p.y = Mathf.Lerp(block.Height, flatStartHeight, f);
                     block.transform.localPosition = p;
                 }
-                FlatShading.SetLitBlend(Mathf.Lerp(startBlend, 0f, f));
                 ScaleMoss(moss, 1f - f);
 
                 yield return null;
             }
-
-            FlatShading.SetLitBlend(0f);
         }
 
         private MaterialPropertyBlock emptyProperties;
@@ -866,31 +855,57 @@ namespace MarbleOrchestra.Grid
         /// own flat starting surface (flatStartHeight), in this spawner's
         /// orientation, so top-down the swap between the two can't be seen.
         /// definition: null = filler block.
-        public TrackBlock BuildCardBlock(Transform host, Vector2Int cell, PipeDefinition definition)
+        /// pipeShapeOnly (see 0077 follow-up): only the card's groove and
+        /// Start/Goal hole, no body - a card has no color of its own, it
+        /// lies on its cell's base block (a filler block in the cell's
+        /// color, built with definition null). Lifted by the groove depth so
+        /// the groove floor stays above that base block; top-down
+        /// (orthographic) the lift doesn't show. Null for a card without
+        /// openings - there is nothing to draw.
+        public TrackBlock BuildCardBlock(Transform host, Vector2Int cell, PipeDefinition definition, bool pipeShapeOnly = false)
         {
             if (trackBlockPrefab == null || grid == null || host == null) return null;
 
-            GameObject root = new GameObject("CardBlock");
+            bool hasShape = definition != null && definition.Connections != Direction.None;
+            if (pipeShapeOnly && !hasShape) return null;
+
+            GameObject root = new GameObject(pipeShapeOnly ? "CardPipe" : "CardBlock");
             root.transform.SetParent(host, false);
             root.transform.rotation = transform.rotation;
             float hostScale = host.lossyScale.x;
             root.transform.localScale = Vector3.one * (Mathf.Abs(hostScale) > 1e-4f ? transform.lossyScale.x / hostScale : 1f);
             float hostY = transform.InverseTransformPoint(host.position).y;
-            root.transform.position = host.position + transform.TransformVector(new Vector3(0f, flatStartHeight - hostY, 0f));
+            float topY = flatStartHeight + (pipeShapeOnly ? grooveRadius + CardPipeClearance : 0f);
+            root.transform.position = host.position + transform.TransformVector(new Vector3(0f, topY - hostY, 0f));
 
             Vector2 blockSize = new Vector2(grid.CellSize, grid.CellSize);
             float height = Mathf.Max(cardBlockHeight, grooveRadius + minBlockHeight); // deeper than the groove, or the mesh breaks
 
             TrackBlock block = Instantiate(trackBlockPrefab, root.transform);
-            block.name = $"CardBlock_{cell.x}_{cell.y}";
+            block.name = $"{root.name}_{cell.x}_{cell.y}";
             block.transform.localPosition = Vector3.zero; // top surface at the root
+            if (pipeShapeOnly) block.GrooveOnly = true;
 
-            bool shaped = definition != null && definition.Connections != Direction.None
-                && ConfigureCardShape(block, cell, definition, height, blockSize, out _);
+            bool shaped = hasShape && ConfigureCardShape(block, cell, definition, height, blockSize, out _);
+            if (!shaped && pipeShapeOnly)
+            {
+                Destroy(root);
+                return null;
+            }
             if (!shaped) ConfigureFlatBlock(block, cell, height, blockSize);
 
             if (block.TryGetComponent(out MeshCollider meshCollider)) meshCollider.enabled = false;
-            FlatShading.ApplyFlat(root, castShadows: false);
+            // Lit with the very same materials as in 3D (no flat copy, see
+            // 0077 follow-up): seen straight from above every top surface
+            // faces the same way, so it gets exactly the light - and color -
+            // the 3D blocks' tops get. Only shadows are off, so the plan
+            // stays clean and throws nothing onto the island.
+            root.GetComponentsInChildren(true, cardRendererBuffer);
+            foreach (Renderer renderer in cardRendererBuffer)
+            {
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
             return block;
         }
 
@@ -1637,28 +1652,30 @@ namespace MarbleOrchestra.Grid
             return material;
         }
 
-        /// This cell's own terrain material (see 0050): sharedMaterial,
-        /// unless a per-cell color override is set in the Level Grid
-        /// Editor (LevelData.SetBlockColorOverrideAt), in which case a
-        /// Material for that exact color is lazily created and cached -
-        /// reused by every other cell with the SAME override color rather
-        /// than allocating one Material instance per overridden cell.
-        /// Used for the block's own body (BuildTrack/BuildFillerBlock), its
-        /// (formerly also the Start/Goal tunnel wall)
-        /// and a Trigger block's pad base (XylophoneBlockDecoration) - the
-        /// groove and tunnel-interior colors stay global/unoverridden.
+        private readonly List<Renderer> cardRendererBuffer = new List<Renderer>();
+        private const float CardPipeClearance = 0.01f; // gap between a card's groove floor and its cell's base block - see BuildCardBlock
+
+        /// This cell's own block material (see 0050): sharedMaterial,
+        /// unless the cell resolves to a color of its own (see
+        /// PathGrid.GetBlockColorOverride - Custom Block Color, instrument
+        /// color or SubLevel default color; never the card's), in which
+        /// case a Material for that exact color is lazily created and
+        /// cached - reused by every other cell with the SAME color rather
+        /// than allocating one Material instance per cell.
+        /// Used for the block's own body (BuildTrack/BuildFillerBlock and
+        /// the planning view's card blocks) and a Trigger block's pad base
+        /// (XylophoneBlockDecoration) - the groove and tunnel-interior
+        /// colors stay global.
         ///
         /// A body material set in the Visuals tab (BlockColorSettings,
-        /// see 0074) replaces all of that: it is used as-is, or - when the
-        /// area's base color or a card-less cell's own Block Color is set -
-        /// as a cached copy tinted with that color. Card colors never tint
-        /// it.
+        /// see 0074) is used as-is, or - when the cell resolves to a color -
+        /// as a cached copy tinted with that color.
         private Material ResolveBlockMaterial(Vector2Int cell)
         {
             Material customMaterial = grid.GetBlockSettings(cell)?.Material;
             if (customMaterial != null)
             {
-                Color? tint = grid.GetBlockColorOverride(cell, includeCardColor: false);
+                Color? tint = grid.GetBlockColorOverride(cell);
                 if (!tint.HasValue) return customMaterial;
 
                 var key = (customMaterial, tint.Value);
