@@ -105,9 +105,14 @@ namespace MarbleOrchestra.Grid.Editor
         private Color multiEditBlockColor = new Color(0.30f, 0.45f, 0.20f); // matches TrackBlockSpawner's own default terrain color (see 0032)
 
         private VisualTool visualTool = VisualTool.Select;
-        private VisualEffectType brushEffectType = VisualEffectType.SubLevelColorFlash;
-        private Color brushFlashColor = Color.white;
-        private float brushFlashDuration = 0.4f;
+        private CellVisualEffect brushEffect = NewDefaultBrushEffect();
+
+        private static CellVisualEffect NewDefaultBrushEffect()
+        {
+            CellVisualEffect effect = new CellVisualEffect();
+            effect.ColorFlash.Enabled = true; // the brush's old default: SubLevel Color Flash, white, 0.4 s
+            return effect;
+        }
 
         private static readonly Color[] SubLevelPalette =
         {
@@ -1230,15 +1235,69 @@ namespace MarbleOrchestra.Grid.Editor
 
         private void DrawEffectBrushFields()
         {
-            brushEffectType = (VisualEffectType)EditorGUILayout.EnumPopup("Effekt", brushEffectType);
-            if (CellVisualEffect.IsColorFlash(brushEffectType))
-            {
-                brushFlashColor = EditorGUILayout.ColorField("Flash Color", brushFlashColor);
-                brushFlashDuration = Mathf.Max(0.01f, EditorGUILayout.FloatField(new GUIContent("Dauer (s)", "Sekunden vom Aufblitzen zurück zur Basisfarbe."), brushFlashDuration));
-            }
+            brushEffect = DrawEffectFields(brushEffect);
         }
 
-        private CellVisualEffect BuildBrushEffect() => new CellVisualEffect(brushEffectType, brushFlashColor, brushFlashDuration);
+        /// One checkbox per effect, its parameters indented below while it
+        /// is ticked - shared by the brush, the Selected Cell panel and
+        /// Multi Edit. Works on a copy: returns `source` itself if nothing
+        /// changed, else the edited copy (so undo/dirty only fire on edits).
+        private static CellVisualEffect DrawEffectFields(CellVisualEffect source)
+        {
+            CellVisualEffect e = source != null ? source.Clone() : new CellVisualEffect();
+
+            ColorFlashEffect colorFlash = e.ColorFlash;
+            colorFlash.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Color Flash", "Blöcke springen auf die Flash-Farbe und blenden zurück zur Basisfarbe. Die Farbe wird bei Instrumentenzellen auch zur Blockfarbe."), colorFlash.Enabled, EditorStyles.boldLabel);
+            if (colorFlash.Enabled)
+            {
+                EditorGUI.indentLevel++;
+                colorFlash.Scope = (ColorFlashScope)EditorGUILayout.EnumPopup(new GUIContent("Bereich", "SubLevel: alle Blöcke des SubLevels. Block: nur der Block der Zelle."), colorFlash.Scope);
+                colorFlash.Color = EditorGUILayout.ColorField("Flash Color", colorFlash.Color);
+                colorFlash.Duration = EditorGUILayout.FloatField(new GUIContent("Dauer (s)", "Sekunden vom Aufblitzen zurück zur Basisfarbe."), colorFlash.Duration);
+                EditorGUI.indentLevel--;
+            }
+
+            GlowFlashEffect flash = e.Flash;
+            flash.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Flash", "Der ausgelöste Block leuchtet kurz grell (fast weiß) auf."), flash.Enabled, EditorStyles.boldLabel);
+            if (flash.Enabled)
+            {
+                EditorGUI.indentLevel++;
+                flash.Color = EditorGUILayout.ColorField("Farbe", flash.Color);
+                flash.Intensity = EditorGUILayout.Slider(new GUIContent("Intensität", "HDR-Stärke - ab ca. 1 greift Bloom."), flash.Intensity, 0f, 10f);
+                flash.Duration = EditorGUILayout.FloatField(new GUIContent("Dauer (s)", "Sekunden, bis der Flash abgeklungen ist."), flash.Duration);
+                EditorGUI.indentLevel--;
+            }
+
+            GlowWaveEffect wave = e.Wave;
+            wave.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Wave", "Leuchten + Skalierungspuls laufen vom ausgelösten Block aus durch das SubLevel."), wave.Enabled, EditorStyles.boldLabel);
+            if (wave.Enabled)
+            {
+                EditorGUI.indentLevel++;
+                wave.Color = EditorGUILayout.ColorField("Farbe", wave.Color);
+                wave.Intensity = EditorGUILayout.Slider(new GUIContent("Intensität", "HDR-Stärke - ab ca. 1 greift Bloom."), wave.Intensity, 0f, 10f);
+                wave.PropagationSpeed = EditorGUILayout.Slider(new GUIContent("Ausbreitung (Zellen/s)", "Wie schnell die Welle durch das SubLevel läuft."), wave.PropagationSpeed, 0.1f, 60f);
+                wave.PulseStrength = EditorGUILayout.Slider(new GUIContent("Puls-Stärke", "Zusätzliche Skalierung jedes Blocks, wenn die Welle ihn erreicht (0,04 = 1,0 → 1,04 → 1,0)."), wave.PulseStrength, 0f, 0.25f);
+                wave.PulseDuration = EditorGUILayout.FloatField(new GUIContent("Puls-Dauer (s)", "Wie lange ein einzelner Block aufleuchtet und pulsiert."), wave.PulseDuration);
+                EditorGUI.indentLevel--;
+            }
+
+            ResonanceEffect resonance = e.Resonance;
+            resonance.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Resonance", "Das ganze SubLevel leuchtet gemeinsam stark auf und blendet dann aus."), resonance.Enabled, EditorStyles.boldLabel);
+            if (resonance.Enabled)
+            {
+                EditorGUI.indentLevel++;
+                resonance.Color = EditorGUILayout.ColorField("Farbe", resonance.Color);
+                resonance.Intensity = EditorGUILayout.Slider(new GUIContent("Intensität", "HDR-Stärke - ab ca. 1 greift Bloom."), resonance.Intensity, 0f, 10f);
+                resonance.FadeDuration = EditorGUILayout.FloatField(new GUIContent("Ausblenden (s)", "Sekunden, in denen das SubLevel zurück zum Grundlook verblasst."), resonance.FadeDuration);
+                resonance.AfterWave = EditorGUILayout.Toggle(new GUIContent("Nach der Wave", "Startet erst, wenn die Wave dieser Zelle das SubLevel durchlaufen hat (nur wenn Wave angehakt ist)."), resonance.AfterWave);
+                resonance.Delay = EditorGUILayout.FloatField(new GUIContent("Verzögerung (s)", "Zusätzliche Wartezeit vor dem Aufleuchten."), resonance.Delay);
+                EditorGUI.indentLevel--;
+            }
+
+            return e.SameAs(source) ? source : e;
+        }
+
+        private CellVisualEffect BuildBrushEffect() => brushEffect.Clone();
 
         private void HandleVisualsCellClick(int index, bool additive)
         {
@@ -1308,17 +1367,13 @@ namespace MarbleOrchestra.Grid.Editor
             }
 
             CellVisualEffect current = level.GetVisualEffectAt(index);
-            VisualEffectType type = (VisualEffectType)EditorGUILayout.EnumPopup("Effekt", current != null ? current.Type : VisualEffectType.None);
-            Color color = current != null ? current.FlashColor : brushFlashColor;
-            float duration = current != null ? current.Duration : brushFlashDuration;
+            CellVisualEffect edited = DrawEffectFields(current);
+            if (edited != current) SetVisualEffect(index, edited.IsSet ? edited : null, "Set Visual Effect");
 
-            if (CellVisualEffect.IsColorFlash(type))
+            if (current != null && GUILayout.Button(new GUIContent("Als Pinsel übernehmen", "Kopiert die Effekte dieser Zelle in den Pinsel (Paint / Multi Edit).")))
             {
-                color = EditorGUILayout.ColorField("Flash Color", color);
-                duration = Mathf.Max(0.01f, EditorGUILayout.FloatField(new GUIContent("Dauer (s)", "Sekunden vom Aufblitzen zurück zur Basisfarbe."), duration));
+                brushEffect = current.Clone();
             }
-
-            SetVisualEffect(index, type == VisualEffectType.None ? null : new CellVisualEffect(type, color, duration), "Set Visual Effect");
         }
 
         private void DrawVisualMultiEditPanel()
@@ -1351,7 +1406,7 @@ namespace MarbleOrchestra.Grid.Editor
             foreach (int index in selectedCellIndices)
             {
                 if (level.IsBlockedAt(index)) continue;
-                level.SetVisualEffectAt(index, effect);
+                level.SetVisualEffectAt(index, effect?.Clone()); // one instance per cell, so editing one never touches another
                 changed = true;
             }
 
@@ -1411,16 +1466,30 @@ namespace MarbleOrchestra.Grid.Editor
             EditorGUI.DrawRect(new Rect(strip.x + 1, strip.y + 1, strip.width - 2, strip.height - 2), color);
         }
 
-        /// Small flash-colored badge (bottom-right) on every cell with a
-        /// visual effect - black rim for the SubLevel-wide flash, white rim
-        /// for the single-block flash.
+        private static readonly Color FlashMarkerRim = new Color(1f, 0.85f, 0.2f);
+        private static readonly Color WaveMarkerRim = new Color(0.2f, 0.85f, 1f);
+        private static readonly Color ResonanceMarkerRim = new Color(0.65f, 0.4f, 1f);
+
+        /// One small badge (bottom-right, right to left) per ticked effect,
+        /// filled with that effect's color. Rim: black = Color Flash
+        /// SubLevel, white = Color Flash Block, yellow = Flash, cyan = Wave,
+        /// violet = Resonance.
         private static void DrawVisualEffectMarker(Rect rect, CellVisualEffect effect)
         {
-            Rect marker = new Rect(rect.xMax - 16, rect.yMax - 26, 14, 14);
-            EditorGUI.DrawRect(marker, effect.Type == VisualEffectType.BlockColorFlash ? Color.white : Color.black);
-            Color color = effect.FlashColor;
-            color.a = 1f;
-            EditorGUI.DrawRect(new Rect(marker.x + 2, marker.y + 2, marker.width - 4, marker.height - 4), color);
+            float x = rect.xMax - 14;
+            if (effect.ColorFlash.Enabled) DrawEffectBadge(ref x, rect, effect.ColorFlash.Scope == ColorFlashScope.Block ? Color.white : Color.black, effect.ColorFlash.Color);
+            if (effect.Flash.Enabled) DrawEffectBadge(ref x, rect, FlashMarkerRim, effect.Flash.Color);
+            if (effect.Wave.Enabled) DrawEffectBadge(ref x, rect, WaveMarkerRim, effect.Wave.Color);
+            if (effect.Resonance.Enabled) DrawEffectBadge(ref x, rect, ResonanceMarkerRim, effect.Resonance.Color);
+        }
+
+        private static void DrawEffectBadge(ref float x, Rect cell, Color rim, Color fill)
+        {
+            Rect badge = new Rect(x, cell.yMax - 24, 12, 12);
+            EditorGUI.DrawRect(badge, rim);
+            fill.a = 1f;
+            EditorGUI.DrawRect(new Rect(badge.x + 2, badge.y + 2, badge.width - 4, badge.height - 4), fill);
+            x -= 13;
         }
 
         private void DrawCustomContentBuilder()

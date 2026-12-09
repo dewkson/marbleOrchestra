@@ -38,11 +38,45 @@ namespace MarbleOrchestra.Grid
         // Measured from the top of the safe area
         // (below a notch / camera cutout).
         public const float StatusTopMargin = 30f;
-        public const float StatusHeight = 80f;
+        public const float StatusHeight = 110f;
         public const float StatusMaxWidth = 1100f;
         public const float ProgressGap = 36f; // between the status field and the progress tiles
-        public const float ProgressTileSize = 88f;
-        public const float ProgressTileSpacing = 14f;
+        public const float ProgressTileSizeDesktop = 88f;
+        public const float ProgressTileSpacingDesktop = 14f;
+        // Mobile: the tiles spread over the screen width - as large as fits
+        // (up to the max size), with at least / at most this gap between them.
+        public const float ProgressTileSizeMobileMax = 200f;
+        public const float ProgressTileSpacingMobileMin = 30f;
+        public const float ProgressTileSpacingMobileMax = 80f;
+
+        /// Set by SubLevelProgressUI: how many tiles the row currently has.
+        public static int ProgressTileCount { get; set; }
+
+        /// Tile edge length for the current mode and tile count.
+        public static float ProgressTileSize
+        {
+            get
+            {
+                if (!IsMobile) return ProgressTileSizeDesktop;
+                int n = Mathf.Max(1, ProgressTileCount);
+                float available = ReferenceWidth - 2f * EdgeMargin;
+                return Mathf.Min(ProgressTileSizeMobileMax, (available - (n - 1) * ProgressTileSpacingMobileMin) / n);
+            }
+        }
+
+        /// Gap between two tiles for the current mode and tile count.
+        public static float ProgressTileSpacing
+        {
+            get
+            {
+                if (!IsMobile) return ProgressTileSpacingDesktop;
+                int n = ProgressTileCount;
+                if (n < 2) return ProgressTileSpacingMobileMin;
+                float available = ReferenceWidth - 2f * EdgeMargin;
+                float spacing = (available - n * ProgressTileSize) / (n - 1);
+                return Mathf.Clamp(spacing, ProgressTileSpacingMobileMin, ProgressTileSpacingMobileMax);
+            }
+        }
 
         // Bottom: player controls, caption under the play button. Measured
         // from the bottom of the safe area (above a home indicator).

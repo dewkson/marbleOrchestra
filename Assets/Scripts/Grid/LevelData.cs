@@ -287,8 +287,8 @@ namespace MarbleOrchestra.Grid
         {
             if (IsBlockedAt(index) || index < 0 || index >= contents.Count || contents[index] == null) return null;
             CellVisualEffect effect = GetVisualEffectAt(index);
-            if (effect == null || !CellVisualEffect.IsColorFlash(effect.Type)) return null;
-            Color color = effect.FlashColor;
+            if (effect == null || !effect.ColorFlash.Enabled) return null;
+            Color color = effect.ColorFlash.Color;
             color.a = 1f;
             return color;
         }

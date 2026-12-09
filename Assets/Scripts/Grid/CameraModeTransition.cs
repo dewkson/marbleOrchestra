@@ -55,7 +55,7 @@ namespace MarbleOrchestra.Grid
 
         [SerializeField] private float pitchDegrees = 45f; // steeper than true isometric (35.264) so instruments stay visible
         [SerializeField] private float yawDegrees = -45f;
-        [SerializeField] private float padding = 1f;
+        [SerializeField] private float padding = 0.25f; // world units to each screen edge (~1/5 of a block)
         [SerializeField] private float transitionDuration = 1.1f;
 
         // How far the camera pulls BACK along its own forward axis beyond

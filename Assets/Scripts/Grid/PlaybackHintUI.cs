@@ -35,7 +35,7 @@ namespace MarbleOrchestra.Grid
 
         [Header("Statusfeld")]
         [Tooltip("Maximale Schriftgröße - die Schrift schrumpft automatisch, falls das Feld zu schmal ist.")]
-        [SerializeField] private int statusFontSize = 36;
+        [SerializeField] private int statusFontSize = 50;
         [Tooltip("Dauer des Einblend-Effekts bei \"Level abgeschlossen\" in Sekunden.")]
         [SerializeField, Min(0.01f)] private float popDuration = 0.35f;
 

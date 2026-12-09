@@ -75,6 +75,7 @@ namespace MarbleOrchestra.Grid
             public Image Frame;
             public Image Fill;
             public Image Icon;
+            public RectTransform IconRect;
             public Button Button;
             public Sprite Color;  // null = placeholder disc
             public Sprite Gray;
@@ -148,9 +149,21 @@ namespace MarbleOrchestra.Grid
             bool show = entries.Count > 0;
             if (rowRect.gameObject.activeSelf != show) rowRect.gameObject.SetActive(show);
             GameViewLayout.SubLevelProgressVisible = show;
+            GameViewLayout.ProgressTileCount = entries.Count;
             if (!show) return;
 
+            // Tile size/spacing depend on the layout mode (Mobile: spread
+            // over the screen width), so the tiles are laid out every frame.
             float size = GameViewLayout.ProgressTileSize;
+            float step = size + GameViewLayout.ProgressTileSpacing;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                Entry entry = entries[i];
+                entry.Rect.anchoredPosition = new Vector2(size / 2f + i * step, 0f);
+                entry.Rect.sizeDelta = new Vector2(size, size);
+                entry.IconRect.sizeDelta = Vector2.one * size * (entry.Color != null ? iconFraction : iconFraction * 0.5f);
+            }
+
             float rowWidth = entries.Count * size + (entries.Count - 1) * GameViewLayout.ProgressTileSpacing;
             float maxWidth = GameViewLayout.ReferenceWidth - 2f * GameViewLayout.EdgeMargin;
             float scale = rowWidth > maxWidth ? maxWidth / rowWidth : 1f;
@@ -179,6 +192,7 @@ namespace MarbleOrchestra.Grid
             bool anyIcon = false;
             for (int i = 0; i < count; i++) anyIcon |= level.SubLevels[i].Icon != null;
             if (!anyIcon) return;
+            GameViewLayout.ProgressTileCount = count;
 
             float size = GameViewLayout.ProgressTileSize;
             float step = size + GameViewLayout.ProgressTileSpacing;
@@ -234,6 +248,7 @@ namespace MarbleOrchestra.Grid
                     Frame = frame,
                     Fill = fill,
                     Icon = iconImage,
+                    IconRect = iconRect,
                     Button = button,
                     Color = icon,
                     Gray = icon != null ? GetGrayscale(icon) : null,

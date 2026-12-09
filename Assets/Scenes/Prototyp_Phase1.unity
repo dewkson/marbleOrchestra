@@ -289,7 +289,7 @@ MonoBehaviour:
   cameraFitter: {fileID: 330585548}
   pitchDegrees: 45
   yawDegrees: -45
-  padding: 1
+  padding: 0.25
   transitionDuration: 1.1
   forwardClearance: 2000
   followMarble: 0
@@ -653,7 +653,7 @@ MonoBehaviour:
   physicsGoalRadius: 0.25
   physicsTimeoutMultiplier: 4
   overlayFadeDuration: 0.25
-  marbleDesign: {fileID: 11400000, guid: aad18447a48aa794d9e0922d4b774ec0, type: 2}
+  marbleDesign: {fileID: 11400000, guid: c6d7fdf6b2fd7c3428819745bed261b9, type: 2}
 --- !u!82 &1612605613
 AudioSource:
   m_ObjectHideFlags: 0
@@ -803,7 +803,7 @@ MonoBehaviour:
   readyColor: {r: 0.35, g: 0.9, b: 0.45, a: 1}
   notReadyColor: {r: 0.85, g: 0.85, b: 0.85, a: 0.6}
   playingColor: {r: 0.95, g: 0.8, b: 0.3, a: 1}
-  statusFontSize: 36
+  statusFontSize: 50
   popDuration: 0.35
 --- !u!114 &1612605620
 MonoBehaviour:
