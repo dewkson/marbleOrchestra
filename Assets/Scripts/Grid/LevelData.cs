@@ -132,8 +132,12 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private bool instrumentHitAnimation = true;
         [Tooltip("Radius of the rounded top edges of every 3D TrackBlock (see 0074). 0 = sharp box edges. Clamped per block so it never reaches into the groove.")]
         [SerializeField, Min(0f)] private float blockEdgeRadius = 0.05f;
+        [Tooltip("How the 3D view is built (see 0088). Blocks = separate track and filler blocks with edges (the classic look). Seamless Terrain = the rail blocks are embedded in one continuous terrain without edges or steps.")]
+        [SerializeField] private SurfaceStyle surfaceStyle = SurfaceStyle.Blocks;
         [Tooltip("SubLevels (see 0046) carve this grid into named, ordered puzzle areas the player progresses through one at a time. Empty = the whole grid is a single implicit SubLevel.")]
         [SerializeField] private List<SubLevelDefinition> subLevels = new List<SubLevelDefinition>();
+        [Tooltip("Terrain puzzle (see TerrainGenerator): landscape generated from the original solution, cut into terrain blocks. Edited in the Level Grid Editor, Terrain Puzzle section.")]
+        [SerializeField] private TerrainPuzzleData terrainPuzzle = new TerrainPuzzleData();
 
         public int Width => width;
         public int Height => height;
@@ -166,12 +170,15 @@ namespace MarbleOrchestra.Grid
         public IReadOnlyList<CardLook> BlockedLooks => blockedLooks;
         public IReadOnlyList<ColorOverride> BlockColorOverrides => blockColorOverrides;
         public IReadOnlyList<SubLevelDefinition> SubLevels => subLevels;
+        public TerrainPuzzleData TerrainPuzzle => terrainPuzzle ?? (terrainPuzzle = new TerrainPuzzleData());
         public IReadOnlyList<CellVisualEffect> VisualEffects => visualEffects;
         public BlockColorSettings DefaultBlockColors => defaultBlockColors ?? (defaultBlockColors = new BlockColorSettings());
         public bool InstrumentHitAnimation => instrumentHitAnimation;
         public void SetInstrumentHitAnimation(bool enabled) => instrumentHitAnimation = enabled;
         public float BlockEdgeRadius => Mathf.Max(0f, blockEdgeRadius);
         public void SetBlockEdgeRadius(float radius) => blockEdgeRadius = Mathf.Max(0f, radius);
+        public SurfaceStyle SurfaceStyle => surfaceStyle;
+        public void SetSurfaceStyle(SurfaceStyle style) => surfaceStyle = style;
 
         public void SetPipeAt(int index, PipeDefinition pipe)
         {

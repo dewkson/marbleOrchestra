@@ -13,7 +13,14 @@ Priorität (Critical → High → Medium → Low) sortiert.
 
 | ID | Titel | Typ | Priorität | Status | Area | Erstellt |
 |----|-------|-----|-----------|--------|------|----------|
+| 0079 | Terrain-Puzzle und Drei-Sterne-System (Gesamtticket) | Feature | 🟠 High | 🟡 In Progress | Gameplay | 2026-12-18 |
+| 0085 | 3D-Terrain-Rekonstruktion aus Terrainblöcken in der Simulation | Feature | 🟠 High | 🟡 In Progress | Gameplay | 2026-12-18 |
+| 0088 | Umschalter im Level-Editor - Trackblöcke mit Kanten / nahtloses Terrain | Feature | 🟠 High | 🟡 In Progress | Gameplay | 2026-12-18 |
 | 0056 | Kartensystem überarbeiten (weniger ScriptableObjects) | Task | 🟡 Medium | ⚪ Open | Tooling | 2026-09-30 |
+| 0083 | Sterne-Anzeige und Feedback für das Terrain-Puzzle | Feature | 🟡 Medium | 🟡 In Progress | UI | 2026-12-18 |
+| 0084 | 2D-Planungskarten mit Terrain-Draufsicht | Feature | 🟡 Medium | 🟡 In Progress | UI | 2026-12-18 |
+| 0086 | Godmode und Lösungsfindung für Terrain-Levels | Task | 🟡 Medium | 🟡 In Progress | Tooling | 2026-12-18 |
+| 0087 | Musiksynchrone Terrain-Effekte (TerrainVisualEventController) | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-18 |
 | 0033 | Licht und Schatten optimieren | Idea | 🔵 Low | ⚪ Open | Other | 2026-09-04 |
 | 0036 | Instrumentenreaktionen in 3D mit Partikeleffekt anreichern | Feature | 🔵 Low | ⚪ Open | Gameplay | 2026-09-04 |
 | 0037 | Sound für Murmel-Bewegung einbinden | Feature | 🔵 Low | ⚪ Open | Audio | 2026-09-04 |
@@ -99,3 +106,13 @@ Priorität (Critical → High → Medium → Low) sortiert.
 | 0076 | 3D-Playmodus startet mit gelöstem Sublevel im Kamerabild | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-12-07 |
 | 0077 | 2D-Karten als flache 3D-Trackblocks in der Planung | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-12-07 |
 | 0078 | Start und Ziel auch von oben erkennbar | Feature | 🟡 Medium | ✅ Done | Gameplay | 2026-12-07 |
+| 0079 | Terrain-Puzzle und Drei-Sterne-System (Gesamtticket) | Feature | 🟠 High | 🟡 In Progress | Gameplay | 2026-12-18 |
+| 0080 | Stern 1: Funktionaler Pfad im Spiel | Feature | 🟠 High | ✅ Done | Gameplay | 2026-12-18 |
+| 0081 | Stern 2: Musiksequenz-Validierung (MusicSequenceValidator) | Feature | 🟠 High | ✅ Done | Audio | 2026-12-18 |
+| 0082 | Stern 3 und PuzzleValidator mit Anbindung an den Levelabschluss | Feature | 🟠 High | ✅ Done | Gameplay | 2026-12-18 |
+| 0083 | Sterne-Anzeige und Feedback für das Terrain-Puzzle | Feature | 🟡 Medium | 🟡 In Progress | UI | 2026-12-18 |
+| 0084 | 2D-Planungskarten mit Terrain-Draufsicht | Feature | 🟡 Medium | 🟡 In Progress | UI | 2026-12-18 |
+| 0085 | 3D-Terrain-Rekonstruktion aus Terrainblöcken in der Simulation | Feature | 🟠 High | 🟡 In Progress | Gameplay | 2026-12-18 |
+| 0086 | Godmode und Lösungsfindung für Terrain-Levels | Task | 🟡 Medium | 🟡 In Progress | Tooling | 2026-12-18 |
+| 0087 | Musiksynchrone Terrain-Effekte (TerrainVisualEventController) | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-18 |
+| 0088 | Umschalter im Level-Editor - Trackblöcke mit Kanten / nahtloses Terrain | Feature | 🟠 High | 🟡 In Progress | Gameplay | 2026-12-18 |

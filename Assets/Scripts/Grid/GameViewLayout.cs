@@ -92,6 +92,8 @@ namespace MarbleOrchestra.Grid
         public const float ControlsPanelPadding = 24f;
         public const float ControlsPanelCornerRadius = SkipButtonDiameter / 2f + ControlsPanelPadding;
         public const float ControlsPanelMinWidth = 320f; // room for the caption when there are no skip buttons
+        /// Fill of the rounded panels (player controls, terrain-puzzle stars).
+        public static readonly Color ControlsPanelFill = new Color(0.06f, 0.06f, 0.08f, 0.72f);
 
         /// Distance of the status field's top edge from the screen top.
         public static float StatusTopY => SafeTopRef + StatusTopMargin;
@@ -110,7 +112,9 @@ namespace MarbleOrchestra.Grid
 
         /// Where the progress tiles actually go: below the status field, or
         /// moved up into its place while it is hidden.
-        public static float ProgressTopYCurrent => StatusVisible ? ProgressTopY : StatusTopY;
+        public static float ProgressTopYCurrent => StatusVisible ? ProgressTopY
+            : PuzzleStarsShown ? StatusTopY + PuzzleStarsHeight + ProgressGap // below the terrain-puzzle stars
+            : StatusTopY;
 
         /// Set by SubLevelProgressUI while its tiles are shown - the
         /// reserved top band then grows by their row.
@@ -118,13 +122,39 @@ namespace MarbleOrchestra.Grid
 
         /// Space at the top / bottom of the screen covered by the overlay
         /// UI - CameraFitter keeps the planning grid clear of it.
-        public static float TopReservedRef => SubLevelProgressVisible
+        public static float TopReservedRef => (SubLevelProgressVisible
             ? ProgressTopY + ProgressTileSize + 12f
-            : StatusTopY + StatusHeight + 12f;
+            : StatusTopY + StatusHeight + 12f) + PuzzleStarsExtra;
+
+        /// How far the terrain-puzzle star panel reaches below the status
+        /// field's band while shown (it takes the field's place) - 0
+        /// otherwise, so the planning view's framing never changes.
+        private static float PuzzleStarsExtra => PuzzleStarsShown ? Mathf.Max(0f, PuzzleStarsHeight - StatusHeight) : 0f;
         /// Distance of the player controls' top edge (top of their shared
         /// panel) from the screen bottom.
         public static float ControlsTopY => ControlsBottomY + 2f * ControlsPanelPadding + CaptionHeight + CaptionGap + PlayButtonDiameter;
         public static float BottomReservedRef => ControlsTopY + 20f;
+
+        // Terrain-puzzle stars (see 0083, TerrainStarsUI): a row centered at
+        // the top, only in the 3D play view. It takes the status field's
+        // place - the field is hidden for terrain puzzles while playing
+        // (PlaybackHintUI) - and the SubLevel progress tiles stay below it.
+        // Whatever the panel is taller than the status field widens the
+        // reserved top band while it is shown (PuzzleStarsExtra).
+
+        /// Set by TerrainStarsUI: height of its row (0 = no terrain puzzle).
+        public static float PuzzleStarsHeight { get; set; }
+
+        /// Set by TerrainStarsUI: whether the row is shown right now
+        /// (queried, not cached, so a camera fit in the same frame as a
+        /// play/plan switch already sees the right band).
+        public static Func<bool> PuzzleStarsShownQuery { get; set; }
+
+        public static bool PuzzleStarsShown => PuzzleStarsHeight > 0f && PuzzleStarsShownQuery != null && PuzzleStarsShownQuery();
+
+        /// Distance of the star row's top edge from the screen top: in the
+        /// status field's place.
+        public static float PuzzleStarsTopY => StatusTopY;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")]

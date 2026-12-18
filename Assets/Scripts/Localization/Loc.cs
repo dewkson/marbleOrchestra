@@ -25,7 +25,10 @@ namespace MarbleOrchestra.Localization
         GodModeSolved,
         GodModeFailed,
         RoleStart,
-        RoleGoal
+        RoleGoal,
+        StarPath,
+        StarMusic,
+        StarLandscape
     }
 
     /// <summary>
@@ -57,6 +60,9 @@ namespace MarbleOrchestra.Localization
             { LocKey.GodModeFailed, ("Godmode: no complete solution found", "Godmode: keine vollständige Lösung gefunden") },
             { LocKey.RoleStart, ("Start", "Start") },
             { LocKey.RoleGoal, ("Goal", "Ziel") },
+            { LocKey.StarPath, ("Path", "Pfad") },
+            { LocKey.StarMusic, ("Music", "Musik") },
+            { LocKey.StarLandscape, ("Landscape", "Landschaft") },
         };
 
         public static string Get(LocKey key)

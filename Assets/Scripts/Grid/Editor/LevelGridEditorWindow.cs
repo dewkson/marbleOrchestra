@@ -74,6 +74,7 @@ namespace MarbleOrchestra.Grid.Editor
 
         private LevelData level;
         private PaintLayer activeLayer;
+        private readonly TerrainPuzzleEditorPanel terrainPanel = new TerrainPuzzleEditorPanel();
         private PipeDefinition[] availablePipes = new PipeDefinition[0];
         private CellContentDefinition[] availableContents = new CellContentDefinition[0];
         private UnityEngine.Object selectedBrush;
@@ -214,6 +215,9 @@ namespace MarbleOrchestra.Grid.Editor
             EditorGUILayout.Space();
 
             DrawSubLevelPanel();
+            EditorGUILayout.Space();
+
+            terrainPanel.Draw(level);
             EditorGUILayout.Space();
 
             PaintLayer newLayer = (PaintLayer)GUILayout.Toolbar((int)activeLayer, LayerTabLabels);
@@ -1116,8 +1120,10 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawVisualsPalette()
         {
             EditorGUILayout.LabelField("Visuals", EditorStyles.boldLabel);
+            DrawSurfaceStyleField();
             DrawInstrumentAnimationToggle();
-            DrawBlockEdgeRadiusField();
+            using (new EditorGUI.DisabledScope(level.SurfaceStyle == SurfaceStyle.SeamlessTerrain))
+                DrawBlockEdgeRadiusField();
 
             EditorGUILayout.Space();
             DrawBaseColorPanel();
@@ -1140,6 +1146,19 @@ namespace MarbleOrchestra.Grid.Editor
 
             Undo.RecordObject(level, "Toggle Instrument Hit Animation");
             level.SetInstrumentHitAnimation(enabled);
+            EditorUtility.SetDirty(level);
+        }
+
+        /// Blocks with edges vs. one seamless terrain (see 0088).
+        private void DrawSurfaceStyleField()
+        {
+            SurfaceStyle style = (SurfaceStyle)EditorGUILayout.EnumPopup(
+                new GUIContent("3D Surface", "Blocks: every cell is its own block with edges (classic look). Seamless Terrain: the rail blocks are embedded in one continuous terrain without edges or steps; on a terrain puzzle it follows the terrain blocks' heightmaps."),
+                level.SurfaceStyle);
+            if (style == level.SurfaceStyle) return;
+
+            Undo.RecordObject(level, "Set 3D Surface");
+            level.SetSurfaceStyle(style);
             EditorUtility.SetDirty(level);
         }
 
@@ -1650,9 +1669,30 @@ namespace MarbleOrchestra.Grid.Editor
                 DrawSelectedCellBorder(rect);
             }
 
+            if (terrainPanel.ShowCellOverlay) DrawTerrainBlockLabel(rect, index);
+
             DrawGridLines(rect);
 
             HandleCellEvents(rect, index);
+        }
+
+        private GUIStyle terrainLabelStyle;
+
+        /// Terrain puzzle overlay (while its panel is open): the id of the
+        /// block lying on the cell and its drop, bottom left.
+        private void DrawTerrainBlockLabel(Rect rect, int index)
+        {
+            string label = TerrainPuzzleEditorPanel.CellLabel(level, index);
+            if (label == null) return;
+
+            if (terrainLabelStyle == null)
+            {
+                terrainLabelStyle = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.LowerLeft, fontSize = 9 };
+                terrainLabelStyle.normal.textColor = Color.white;
+            }
+            Rect labelRect = new Rect(rect.x + 2, rect.yMax - 13, rect.width - 4, 12);
+            EditorGUI.DrawRect(new Rect(labelRect.x, labelRect.y, Mathf.Min(labelRect.width, 8 + label.Length * 5), labelRect.height), new Color(0f, 0f, 0f, 0.55f));
+            GUI.Label(labelRect, label, terrainLabelStyle);
         }
 
         /// Card picture inset in a frame of the cell's border color (see 0030).
@@ -2137,6 +2177,13 @@ namespace MarbleOrchestra.Grid.Editor
             List<int> freeSlots = new List<int>();
             List<PipeDefinition> pipesToShuffle = new List<PipeDefinition>();
 
+            // Terrain puzzle (see TerrainPuzzleData): each card's terrain
+            // block - and each empty card's - moves along with it.
+            bool moveTerrain = TerrainPuzzleLevelBridge.IsUsable(level);
+            int[] terrainIds = moveTerrain ? level.TerrainPuzzle.GetPlacementArray() : null;
+            List<int> pipeBlockIds = new List<int>();
+            List<int> emptyBlockIds = new List<int>();
+
             for (int y = area.yMin; y < area.yMax; y++)
             {
                 for (int x = area.xMin; x < area.xMax; x++)
@@ -2151,6 +2198,7 @@ namespace MarbleOrchestra.Grid.Editor
 
                     freeSlots.Add(index);
                     if (pipe != null) pipesToShuffle.Add(pipe);
+                    if (moveTerrain) (pipe != null ? pipeBlockIds : emptyBlockIds).Add(terrainIds[index]);
                 }
             }
 
@@ -2167,7 +2215,9 @@ namespace MarbleOrchestra.Grid.Editor
             {
                 PipeDefinition pipe = i < pipesToShuffle.Count ? pipesToShuffle[i] : null;
                 level.SetPipeAt(freeSlots[i], pipe);
+                if (moveTerrain) terrainIds[freeSlots[i]] = i < pipeBlockIds.Count ? pipeBlockIds[i] : emptyBlockIds[i - pipeBlockIds.Count];
             }
+            if (moveTerrain) level.TerrainPuzzle.SetPlacement(terrainIds);
             EditorUtility.SetDirty(level);
             Repaint();
         }
@@ -2187,6 +2237,8 @@ namespace MarbleOrchestra.Grid.Editor
             int width = level.Width;
             PipeDefinition[] cells = new PipeDefinition[level.Width * level.Height];
             for (int i = 0; i < cells.Length && i < level.Pipes.Count; i++) cells[i] = level.Pipes[i];
+            bool moveTerrain = TerrainPuzzleLevelBridge.IsUsable(level); // terrain blocks slide with their cards (see TerrainPuzzleData)
+            int[] terrainIds = moveTerrain ? level.TerrainPuzzle.GetPlacementArray() : null;
 
             PuzzleCell CellAt(Vector2Int c)
             {
@@ -2240,6 +2292,11 @@ namespace MarbleOrchestra.Grid.Editor
                     int target = (line[i] + offset).y * width + (line[i] + offset).x;
                     cells[target] = cells[source];
                     cells[source] = null;
+                    if (moveTerrain)
+                    {
+                        terrainIds[target] = terrainIds[source];
+                        terrainIds[source] = TerrainPuzzleData.NoBlock;
+                    }
                 }
                 lastFreeCell = moveFrom;
                 lastDir = moveDir;
@@ -2250,6 +2307,7 @@ namespace MarbleOrchestra.Grid.Editor
 
             Undo.RecordObject(level, "Randomize Pipes (Slides)");
             for (int i = 0; i < cells.Length; i++) level.SetPipeAt(i, cells[i]);
+            if (moveTerrain) level.TerrainPuzzle.SetPlacement(terrainIds);
             EditorUtility.SetDirty(level);
             Repaint();
         }
@@ -2307,9 +2365,12 @@ namespace MarbleOrchestra.Grid.Editor
             PipeDefinition pipeA = indexA < level.Pipes.Count ? level.Pipes[indexA] : null;
             PipeDefinition pipeB = indexB < level.Pipes.Count ? level.Pipes[indexB] : null;
 
+            bool moveTerrain = TerrainPuzzleLevelBridge.IsUsable(level) && !level.IsBlockedAt(indexA) && !level.IsBlockedAt(indexB);
+
             Undo.RecordObject(level, "Swap Pipes");
             level.SetPipeAt(indexA, pipeB);
             level.SetPipeAt(indexB, pipeA);
+            if (moveTerrain) level.TerrainPuzzle.SwapPlacement(indexA, indexB); // the terrain blocks move with their cards
             EditorUtility.SetDirty(level);
         }
     }

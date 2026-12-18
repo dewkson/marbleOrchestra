@@ -41,7 +41,7 @@ namespace MarbleOrchestra.Grid
 
         private static readonly Color ButtonFill = new Color(0.12f, 0.12f, 0.14f, 0.92f);
         private static readonly Color StatusFill = new Color(0.1f, 0.1f, 0.12f, 0.85f);
-        private static readonly Color PanelFill = new Color(0.06f, 0.06f, 0.08f, 0.72f);
+        private static Color PanelFill => GameViewLayout.ControlsPanelFill;
 
         private PathGrid grid;
         private CanvasScaler canvasScaler;
@@ -144,6 +144,7 @@ namespace MarbleOrchestra.Grid
             string text = complete ? Loc.Get(playing ? LocKey.LevelCompletePlaying : LocKey.LevelCompletePlanning)
                 : playing ? null
                 : Loc.Get(marbleController.CanPlay ? LocKey.TrackReady : LocKey.ConnectHint);
+            if (playing && GameViewLayout.PuzzleStarsShown) text = null; // terrain puzzle: the stars take over while playing (see 0083)
 
             bool show = !string.IsNullOrEmpty(text);
             if (statusRect.gameObject.activeSelf != show) statusRect.gameObject.SetActive(show);

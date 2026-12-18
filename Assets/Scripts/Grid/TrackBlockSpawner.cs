@@ -96,7 +96,18 @@ namespace MarbleOrchestra.Grid
         [SerializeField, Range(0, 20)] private int fillerSmoothingIterations = 8; // see 0047 follow-up/SmoothFillerHeights - softens sharp local steps (e.g. right beside a Trigger's own big FallHeight drop) left over from SolveFillerHeights' per-axis rules; 0 disables smoothing entirely
         [SerializeField, Range(0f, 1f)] private float fillerSmoothingStrength = 0.5f; // how far each smoothing iteration nudges a filler cell toward its neighbours' average - 0 disables smoothing, 1 snaps straight to it (can oscillate); actual track cell heights are never touched by this
 
+        [Tooltip("Seamless Terrain (see 0088): vertices per cell edge of the continuous terrain mesh. Higher = smoother hills, more vertices.")]
+        [SerializeField, Range(4, 32)] private int seamlessTerrainResolution = 16;
+
         public float GrooveRadius => grooveRadius;
+
+        /// The level's 3D view is one continuous terrain instead of
+        /// separate blocks (SurfaceStyle.SeamlessTerrain, see 0088).
+        /// Everything this adds is gated by it - with Blocks the spawner
+        /// behaves exactly as it always did.
+        private bool Seamless => grid != null && grid.Level != null && grid.Level.SurfaceStyle == SurfaceStyle.SeamlessTerrain;
+
+        private SeamlessTerrain seamlessTerrain; // child of fillerRoot, see SyncFillerBlocks
 
         private class TrackInstance
         {
@@ -226,6 +237,7 @@ namespace MarbleOrchestra.Grid
                 block.transform.localPosition = p;
             }
             ScaleMoss(moss, 0f);
+            if (seamlessTerrain != null) seamlessTerrain.SetGrowth(0f, flatStartHeight); // rises with the blocks (see 0088)
 
             float elapsed = 0f;
             while (elapsed < growDuration)
@@ -240,6 +252,7 @@ namespace MarbleOrchestra.Grid
                     block.transform.localPosition = p;
                 }
                 ScaleMoss(moss, f);
+                if (seamlessTerrain != null) seamlessTerrain.SetGrowth(f, flatStartHeight);
 
                 yield return null;
             }
@@ -251,6 +264,7 @@ namespace MarbleOrchestra.Grid
                 block.transform.localPosition = p;
             }
             ScaleMoss(moss, 1f);
+            if (seamlessTerrain != null) seamlessTerrain.SetGrowth(1f, flatStartHeight);
         }
 
         /// Reverse of GrowToGameplay: every block sinks from its current
@@ -291,6 +305,7 @@ namespace MarbleOrchestra.Grid
                     block.transform.localPosition = p;
                 }
                 ScaleMoss(moss, 1f - f);
+                if (seamlessTerrain != null) seamlessTerrain.SetGrowth(1f - f, flatStartHeight);
 
                 yield return null;
             }
@@ -369,6 +384,7 @@ namespace MarbleOrchestra.Grid
 
             if (fillerRoot != null) Destroy(fillerRoot);
             fillerRoot = null;
+            seamlessTerrain = null; // destroyed with fillerRoot
             lastTrackHeights.Clear();
 
             if (previewRoot != null) Destroy(previewRoot);
@@ -654,7 +670,10 @@ namespace MarbleOrchestra.Grid
             Dictionary<Vector2Int, float> trackHeights = CollectTrackHeights();
             foreach (KeyValuePair<Vector2Int, float> entry in previewHeights) trackHeights[entry.Key] = entry.Value;
 
-            if (FillerInputUnchanged(trackHeights)) return;
+            // Seamless Terrain also depends on the rail blocks' shapes, not
+            // just their heights - always rebuilt (once per Play anyway).
+            bool seamless = Seamless;
+            if (!seamless && FillerInputUnchanged(trackHeights)) return;
 
             lastTrackHeights.Clear();
             foreach (KeyValuePair<Vector2Int, float> entry in trackHeights) lastTrackHeights[entry.Key] = entry.Value;
@@ -662,12 +681,77 @@ namespace MarbleOrchestra.Grid
             if (fillerRoot != null) Destroy(fillerRoot);
             fillerRoot = new GameObject("FillerBlocks");
             fillerRoot.transform.SetParent(transform, false);
+            seamlessTerrain = null;
 
             Vector2 blockSize = new Vector2(grid.CellSize, grid.CellSize);
-            foreach (KeyValuePair<Vector2Int, float> entry in SolveFillerHeights(trackHeights))
+            Dictionary<Vector2Int, float> fillerHeights = SolveFillerHeights(trackHeights);
+            foreach (KeyValuePair<Vector2Int, float> entry in fillerHeights)
             {
                 BuildFillerBlock(entry.Key, entry.Value, blockSize);
             }
+
+            if (seamless) BuildSeamlessTerrain(trackHeights, fillerHeights);
+        }
+
+        /// Seamless Terrain (see 0088): one continuous terrain mesh over
+        /// every filler cell, pinned to the rail blocks' shoulders. The
+        /// filler blocks themselves stay - their solved heights are the
+        /// terrain's base, they still count for the camera framing
+        /// (TryGetSubLevelTopSurface) and the Visuals-tab effects find them -
+        /// but they are no longer drawn (forceRenderingOff keeps the
+        /// renderer enabled and its bounds valid) and carry no moss (see
+        /// BuildFillerBlock). On a terrain puzzle the base comes from the
+        /// heightmaps of the terrain blocks lying on the cells, lifted by
+        /// the groove depth (the generator's track height is the groove
+        /// floor, the rail blocks' shoulders sit grooveRadius above it).
+        private void BuildSeamlessTerrain(Dictionary<Vector2Int, float> trackHeights, Dictionary<Vector2Int, float> fillerHeights)
+        {
+            Dictionary<Vector2Int, TrackBlock> railBlocks = new Dictionary<Vector2Int, TrackBlock>();
+            foreach (TrackInstance track in tracks)
+            {
+                for (int i = 0; i < track.Path.Count && i < track.Blocks.Count; i++)
+                {
+                    if (track.Blocks[i] != null) railBlocks[track.Path[i]] = track.Blocks[i];
+                }
+            }
+            if (previewRoot != null)
+            {
+                foreach (TrackBlock block in previewRoot.GetComponentsInChildren<TrackBlock>())
+                {
+                    if (!railBlocks.ContainsKey(block.Definition.Coord)) railBlocks[block.Definition.Coord] = block;
+                }
+            }
+
+            HashSet<Vector2Int> terrainCells = new HashSet<Vector2Int>();
+            foreach (Vector2Int cell in fillerHeights.Keys)
+            {
+                if (!railBlocks.ContainsKey(cell)) terrainCells.Add(cell);
+            }
+
+            Dictionary<Vector2Int, float> cellHeights = new Dictionary<Vector2Int, float>(fillerHeights);
+            foreach (KeyValuePair<Vector2Int, float> entry in trackHeights) cellHeights[entry.Key] = entry.Value;
+
+            foreach (Transform child in fillerRoot.transform)
+            {
+                if (child.TryGetComponent(out MeshRenderer renderer)) renderer.forceRenderingOff = true;
+            }
+
+            if (terrainCells.Count == 0) return;
+
+            seamlessTerrain = SeamlessTerrain.Build(fillerRoot.transform, new SeamlessTerrain.Input
+            {
+                Width = grid.Width,
+                Height = grid.Height,
+                CellSize = grid.CellSize,
+                Resolution = seamlessTerrainResolution,
+                TerrainCells = terrainCells,
+                RailBlocks = railBlocks,
+                CellHeights = cellHeights,
+                Heightmap = grid.IsTerrainPuzzle ? grid.TryGetPlacedTerrainBlock : (SeamlessTerrain.HeightmapLookup)null,
+                HeightmapLift = grooveRadius,
+                MaterialFor = ResolveBlockMaterial,
+                FallbackHeight = startHeight
+            });
         }
 
         private Dictionary<Vector2Int, float> CollectTrackHeights()
@@ -841,6 +925,7 @@ namespace MarbleOrchestra.Grid
             // suggest this cell already reacts to the marble, which it
             // doesn't yet.
             if (!isStartOrGoal) TerrainDecoration.Scatter(block, cell, BlockDefinition.DefaultBiome, grooveRadius, SideWidth, blockSize, terrainDecorationSettings);
+            if (Seamless) block.EdgeRadius = 0f; // see RailEdgeRadius
         }
 
         /// The card block of the 2D planning view (see 0077): a flat
@@ -1209,6 +1294,9 @@ namespace MarbleOrchestra.Grid
             // grooveRadius 0 here (unlike a real track block): a flat
             // filler has no groove to keep decorations clear of, so they
             // may as well scatter across its entire top surface.
+            // Seamless Terrain (see 0088): the block isn't drawn, the terrain
+            // mesh covers its cell - moss on it would float or sink.
+            if (Seamless) return;
             TerrainDecoration.Scatter(block, cell, BlockDefinition.DefaultBiome, 0f, blockSize.x * 0.5f, blockSize, terrainDecorationSettings);
         }
 
@@ -1289,6 +1377,41 @@ namespace MarbleOrchestra.Grid
             return startHeight;
         }
 
+        /// Seamless Terrain on a terrain puzzle (see 0085/0088): the start
+        /// height the terrain was generated and evaluated with
+        /// (TerrainPuzzleContext.StartHeight), so the 3D chain matches the
+        /// evaluation and the terrain. Null otherwise - Blocks keeps the
+        /// regular start height.
+        private float? TerrainStartHeight(Vector2Int start)
+        {
+            if (!Seamless) return null;
+            TerrainPuzzleContext context = grid.TerrainContext;
+            if (context == null || !context.InBounds(start)) return null;
+            return context.StartHeight[context.Index(start)];
+        }
+
+        /// Seamless Terrain on a terrain puzzle (see 0085/0088): the slope
+        /// of the terrain block lying on `cell` along the marble's way
+        /// through it - its groove drop from the entry side to the exit side
+        /// (TerrainBlockData.TrackSideHeight) as a Tilt, replacing the
+        /// constant normalInclinationDegrees. A block without a drop stays
+        /// flat; curves tilt too (TrackBlock ramps a curve's Drop along its
+        /// arc). Only Normal blocks: the generator never gives Start/Goal/
+        /// Trigger blocks a drop. Null otherwise (Blocks, no terrain
+        /// puzzle, no terrain block on the cell) - the caller falls back to
+        /// the regular inclination.
+        private float? TerrainInclination(Vector2Int cell, BlockType type, Direction inputDir, Direction outputDir, float blockLength)
+        {
+            if (!Seamless || !grid.IsTerrainPuzzle || !grid.TryGetPlacedTerrainBlock(cell, out TerrainBlockData terrainBlock, out _)) return null;
+            if (type != BlockType.Normal || inputDir == Direction.None || outputDir == Direction.None) return 0f;
+            if (!terrainBlock.TryGetTrackDelta(inputDir.Opposite(), outputDir, out float rise)) return 0f;
+
+            // Uphill never reaches here: PathGrid drops such a track
+            // (ApplyTerrainPuzzle), so a built track only ever runs downhill.
+            float drop = Mathf.Max(0f, -rise);
+            return Mathf.Atan2(drop, blockLength) * Mathf.Rad2Deg;
+        }
+
         private TrackInstance BuildTrack(IReadOnlyList<Vector2Int> path)
         {
             Vector2Int start = path[0];
@@ -1307,7 +1430,7 @@ namespace MarbleOrchestra.Grid
             // bounce-landing distance past its own center in CreateTrace.
             float railExtension = Mathf.Min(grooveRadius * 1.5f, blockSize.y * 0.5f * 0.6f);
 
-            float runningExitY = ResolveStartHeight(start); // world/spawner-local Y of the groove floor the next block's entry must match, unless it's a Trigger block
+            float runningExitY = TerrainStartHeight(start) ?? ResolveStartHeight(start); // world/spawner-local Y of the groove floor the next block's entry must match, unless it's a Trigger block
 
             for (int i = 0; i < path.Count; i++)
             {
@@ -1363,7 +1486,7 @@ namespace MarbleOrchestra.Grid
                 }
 
                 float entryY = runningExitY - fallHeight; // Start/Goal/Normal: fallHeight is always 0 -> perfectly height-matched to the previous block's exit
-                float inclinationDegrees = ComputeSurfaceInclination(type, isTurn);
+                float inclinationDegrees = TerrainInclination(cell, type, inputDir, outputDir, blockSize.y) ?? ComputeSurfaceInclination(type, isTurn);
                 float drop = blockSize.y * Mathf.Tan(inclinationDegrees * Mathf.Deg2Rad);
                 float halfDrop = drop * 0.5f;
 
@@ -1402,7 +1525,7 @@ namespace MarbleOrchestra.Grid
                 Material blockMaterial = ResolveBlockMaterial(cell);
 
                 block.Profile = profile;
-                block.EdgeRadius = BlockEdgeRadius;
+                block.EdgeRadius = RailEdgeRadius;
                 block.Size = blockSize;
                 block.Height = height;
                 block.Material = blockMaterial;
@@ -1633,6 +1756,17 @@ namespace MarbleOrchestra.Grid
             }
             topSurfaceBuffer.Clear();
 
+            // Seamless Terrain (see 0088): hills of a terrain puzzle can rise
+            // above the (hidden) filler blocks' tops - final heights.
+            if (seamlessTerrain != null && any && seamlessTerrain.TryGetHeightRange(area, out float terrainMin, out float terrainMax))
+            {
+                float scale = transform.lossyScale.y;
+                float baseY = transform.position.y;
+                Vector3 center = topSurface.center;
+                topSurface.Encapsulate(new Vector3(center.x, baseY + terrainMin * scale, center.z));
+                topSurface.Encapsulate(new Vector3(center.x, baseY + terrainMax * scale, center.z));
+            }
+
             return any;
         }
 
@@ -1753,5 +1887,10 @@ namespace MarbleOrchestra.Grid
         /// Rounded top edges of every block (Visuals tab, see 0074) - 0
         /// without a level.
         private float BlockEdgeRadius => grid.Level != null ? grid.Level.BlockEdgeRadius : 0f;
+
+        /// Seamless Terrain (see 0088): rail blocks keep sharp top edges -
+        /// a rounded rim would dip below the terrain pinned to their
+        /// shoulders and notch the groove at every block joint.
+        private float RailEdgeRadius => Seamless ? 0f : BlockEdgeRadius;
     }
 }

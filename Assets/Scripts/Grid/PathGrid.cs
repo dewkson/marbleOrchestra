@@ -44,6 +44,56 @@ namespace MarbleOrchestra.Grid
         public bool IsFifteenPuzzle => level != null && level.GameMode == GameMode.FifteenPuzzle;
         public IReadOnlyList<PathValidationResult> LastValidations { get; private set; } = new List<PathValidationResult>();
 
+        // Terrain puzzle (see TerrainPuzzleData): null unless the level has
+        // a usable one. Cell-bound facts are snapshotted once per Build;
+        // the arrangement itself is read off the live cards' block ids.
+        private TerrainPuzzleContext terrainContext;
+
+        /// The level runs as a terrain puzzle: every card carries a
+        /// TerrainBlockId, and every Revalidate also evaluates the
+        /// arrangement (LastTerrainEvaluation).
+        public bool IsTerrainPuzzle => terrainContext != null;
+        public TerrainPuzzleContext TerrainContext => terrainContext;
+
+        /// Functional/visual evaluation of the current arrangement (see
+        /// TerrainCompatibilityValidator.Evaluate) - refreshed by every
+        /// Revalidate. Null without a terrain puzzle.
+        public TerrainArrangementEvaluation LastTerrainEvaluation { get; private set; }
+
+        /// The terrain block lying on `cell` in the current arrangement and
+        /// its absolute reference height there (see 0085) - false without a
+        /// terrain puzzle or on a cell without a block.
+        public bool TryGetPlacedTerrainBlock(Vector2Int cell, out TerrainBlockData block, out float absoluteReference)
+        {
+            block = null;
+            absoluteReference = 0f;
+            TerrainArrangementEvaluation evaluation = LastTerrainEvaluation;
+            if (evaluation == null || TerrainReference == null || cell.x < 0 || cell.y < 0 || cell.x >= Width || cell.y >= Height) return false;
+
+            int index = cell.y * Width + cell.x;
+            block = TerrainReference.Data.GetBlock(evaluation.Placement[index]);
+            absoluteReference = evaluation.PlacedReference[index];
+            return block != null && !float.IsNaN(absoluteReference);
+        }
+
+        /// The reference solution (original arrangement + expected music),
+        /// evaluated once per Build. Null without a terrain puzzle.
+        public PuzzleReference TerrainReference { get; private set; }
+
+        private PuzzleRating[] puzzleRatings = new PuzzleRating[0];
+        private PuzzleRating[] bestPuzzleRatings = new PuzzleRating[0];
+
+        /// The three stars (see PuzzleValidator) of one puzzle area - a
+        /// SubLevel by index, or 0 for a level without SubLevels - for the
+        /// current arrangement, refreshed by every Revalidate.
+        public PuzzleRating GetPuzzleRating(int areaIndex) =>
+            areaIndex >= 0 && areaIndex < puzzleRatings.Length ? puzzleRatings[areaIndex] : default;
+
+        /// The best rating this area has reached since the level was built,
+        /// star by star.
+        public PuzzleRating GetBestPuzzleRating(int areaIndex) =>
+            areaIndex >= 0 && areaIndex < bestPuzzleRatings.Length ? bestPuzzleRatings[areaIndex] : default;
+
         public int ActiveSubLevelIndex => activeSubLevelIndex;
         public int SubLevelCount => level != null ? level.SubLevels.Count : 0;
         public int HighestReachedSubLevelIndex => highestReachedSubLevelIndex;
@@ -356,6 +406,26 @@ namespace MarbleOrchestra.Grid
             cellBases = new GameObject[Width, Height];
             bool fifteenPuzzle = IsFifteenPuzzle;
 
+            terrainContext = null;
+            LastTerrainEvaluation = null;
+            TerrainReference = null;
+            puzzleRatings = new PuzzleRating[0];
+            bestPuzzleRatings = new PuzzleRating[0];
+            if (levelData.TerrainPuzzle.Enabled)
+            {
+                string inconsistency = TerrainPuzzleLevelBridge.FindInconsistency(levelData);
+                if (inconsistency == null)
+                {
+                    terrainContext = TerrainPuzzleLevelBridge.BuildContext(levelData);
+                    TerrainReference = new PuzzleReference(levelData.TerrainPuzzle, terrainContext);
+                    int areaCount = Mathf.Max(1, levelData.SubLevels.Count);
+                    puzzleRatings = new PuzzleRating[areaCount];
+                    bestPuzzleRatings = new PuzzleRating[areaCount];
+                    TerrainStarsUI.EnsureFor(this); // star display (see 0083) - on its own object, the grid is hidden in 3D
+                }
+                else Debug.LogWarning($"PathGrid: terrain puzzle of '{levelData.name}' is out of date and ignored - {inconsistency} Regenerate it in the Level Grid Editor.", levelData);
+            }
+
             for (int y = 0; y < Height; y++)
             {
                 for (int x = 0; x < Width; x++)
@@ -389,6 +459,12 @@ namespace MarbleOrchestra.Grid
                     }
 
                     pipes[x, y] = CreatePipe(new Vector2Int(x, y), definition);
+                    if (terrainContext != null)
+                    {
+                        int blockId = levelData.TerrainPuzzle.GetBlockIdAt(index);
+                        pipes[x, y].SetTerrainBlockId(blockId);
+                        pipes[x, y].gameObject.AddComponent<TerrainCardMarker>().Init(levelData.TerrainPuzzle.GetBlock(blockId)); // downhill arrows (see 0084)
+                    }
                 }
             }
 
@@ -597,6 +673,17 @@ namespace MarbleOrchestra.Grid
             bool allSolved = true;
             Dictionary<Vector2Int, PathPipe> arrangement = new Dictionary<Vector2Int, PathPipe>();
 
+            // Terrain puzzle (see 0086): the stored reference solution IS the
+            // answer - every card back on the cell its block was cut from.
+            if (terrainContext != null)
+            {
+                ApplyArrangement(BuildOriginalTerrainArrangement());
+                if (SubLevelCount > 0) highestReachedSubLevelIndex = SubLevelCount - 1;
+                UpdateActiveSubLevelVisibility();
+                Revalidate();
+                return true;
+            }
+
             for (int i = 0; i < areaCount; i++)
             {
                 if (!LevelAutoSolver.TrySolve(this, GetSubLevelArea(i), arrangement))
@@ -611,6 +698,23 @@ namespace MarbleOrchestra.Grid
             UpdateActiveSubLevelVisibility();
             Revalidate();
             return allSolved;
+        }
+
+        /// Every buildable cell -> the card whose terrain block was cut from it
+        /// (null = a 15-Puzzle free slot).
+        private Dictionary<Vector2Int, PathPipe> BuildOriginalTerrainArrangement()
+        {
+            Dictionary<Vector2Int, PathPipe> arrangement = new Dictionary<Vector2Int, PathPipe>();
+            for (int y = 0; y < Height; y++)
+                for (int x = 0; x < Width; x++)
+                    if (!blocked[x, y]) arrangement[new Vector2Int(x, y)] = null;
+
+            foreach (PathPipe pipe in pipes)
+            {
+                TerrainBlockData block = pipe != null ? level.TerrainPuzzle.GetBlock(pipe.TerrainBlockId) : null;
+                if (block != null && arrangement.ContainsKey(block.OriginalCell)) arrangement[block.OriginalCell] = pipe;
+            }
+            return arrangement;
         }
 
         /// Puts the given card (or null = free 15-Puzzle cell) on each listed
@@ -629,9 +733,74 @@ namespace MarbleOrchestra.Grid
             }
         }
 
+        /// The terrain block id on every cell right now (row-major, -1 =
+        /// none) - read off the live cards, so it follows every swap,
+        /// slide and godmode arrangement. Blocked cells keep their fixed
+        /// block. Empty without a terrain puzzle.
+        public int[] GetTerrainPlacement()
+        {
+            if (terrainContext == null) return new int[0];
+
+            int[] placement = new int[Width * Height];
+            for (int y = 0; y < Height; y++)
+            {
+                for (int x = 0; x < Width; x++)
+                {
+                    int index = y * Width + x;
+                    PathPipe pipe = pipes[x, y];
+                    placement[index] = blocked[x, y] ? level.TerrainPuzzle.GetBlockIdAt(index)
+                        : pipe != null ? pipe.TerrainBlockId : TerrainPuzzleData.NoBlock;
+                }
+            }
+            return placement;
+        }
+
+        /// Terrain puzzle part of Revalidate: evaluates the arrangement, rates
+        /// every area's three stars (see PuzzleValidator) and applies Star 1
+        /// to the game - a track whose pipes reach the Goal but which the
+        /// marble would have to roll uphill (or below the floor) does NOT
+        /// count as complete: no PathComplete frame, no Play, no SubLevel
+        /// progress. Its cards stay "connected", and the offending card's
+        /// downhill arrow turns red.
+        private IReadOnlyList<PathValidationResult> ApplyTerrainPuzzle(IReadOnlyList<PathValidationResult> results)
+        {
+            TerrainArrangementEvaluation evaluation = TerrainCompatibilityValidator.Evaluate(level.TerrainPuzzle, terrainContext, GetTerrainPlacement());
+            LastTerrainEvaluation = evaluation;
+
+            List<PathValidationResult> adjusted = new List<PathValidationResult>(results.Count);
+            HashSet<Vector2Int> problemCells = new HashSet<Vector2Int>();
+            foreach (PathValidationResult result in results)
+            {
+                TerrainTrackEvaluation track = result.ConnectedOrder.Count > 0 ? evaluation.Tracks.Find(t => t.Start == result.ConnectedOrder[0]) : null;
+                if (result.GoalReached && track != null && !track.HeightsValid)
+                {
+                    problemCells.Add(track.ProblemCell);
+                    adjusted.Add(new PathValidationResult(result.ConnectedCells, false, new List<Vector2Int>(), result.ConnectedOrder, result.CameFrom));
+                }
+                else
+                {
+                    adjusted.Add(result);
+                }
+            }
+
+            foreach (PathPipe pipe in pipes)
+            {
+                if (pipe != null && pipe.TryGetComponent(out TerrainCardMarker marker)) marker.SetProblem(problemCells.Contains(pipe.Coord));
+            }
+
+            for (int i = 0; i < puzzleRatings.Length; i++)
+            {
+                puzzleRatings[i] = TerrainReference.Rate(evaluation, GetSubLevelArea(i));
+                bestPuzzleRatings[i] = bestPuzzleRatings[i].Best(puzzleRatings[i]);
+            }
+
+            return adjusted;
+        }
+
         public IReadOnlyList<PathValidationResult> Revalidate()
         {
             IReadOnlyList<PathValidationResult> results = PathValidator.EvaluateAll(this);
+            if (terrainContext != null) results = ApplyTerrainPuzzle(results);
             LastValidations = results;
 
             foreach (PathPipe pipe in pipes)

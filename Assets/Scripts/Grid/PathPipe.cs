@@ -14,6 +14,12 @@ namespace MarbleOrchestra.Grid
         public PipeRole Role => Definition != null ? Definition.Role : PipeRole.Normal;
         public bool IsLocked => Definition != null && Definition.Locked;
 
+        /// The terrain block this card is (see TerrainPuzzleData) - it
+        /// travels with the card on every swap/slide. -1 without a terrain
+        /// puzzle.
+        public int TerrainBlockId { get; private set; } = TerrainPuzzleData.NoBlock;
+        public void SetTerrainBlockId(int blockId) => TerrainBlockId = blockId;
+
         private PipeVisual visual;
 
         /// This card's drawn parts - see PlanningCardBlocks/0077, which
@@ -83,6 +89,7 @@ namespace MarbleOrchestra.Grid
         public void SetDragElevated(bool elevated)
         {
             visual.SetDragElevated(elevated);
+            if (TryGetComponent(out TerrainCardMarker marker)) marker.SetDragElevated(elevated);
         }
 
         public void SetConnectivity(CellConnectivity connectivity)
