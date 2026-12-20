@@ -49,7 +49,7 @@ namespace MarbleOrchestra.Grid
         {
             List<string> notes = new List<string>();
             foreach (MusicEvent e in Events) notes.Add($"{e.Beat}:{context.SoundNames[e.SoundKey]}");
-            return $"Bar {LapBeats} [{string.Join(" ", notes)}]";
+            return $"Takt {LapBeats} [{string.Join(" ", notes)}]";
         }
     }
 
@@ -125,7 +125,7 @@ namespace MarbleOrchestra.Grid
             int silent = 0;
             foreach (Vector2Int cell in expected)
                 if (!fired.Contains(cell)) silent++;
-            missing = silent == 0 ? null : $"{silent} of {expected.Count} music triggers not fired yet.";
+            missing = silent == 0 ? null : $"{silent} von {expected.Count} Musik-Triggern noch nicht ausgelöst.";
             return silent == 0;
         }
 
@@ -149,7 +149,7 @@ namespace MarbleOrchestra.Grid
             difference = null;
             if (expected.Count == 0)
             {
-                difference = "The original solution has no track here.";
+                difference = "Die Original-Lösung hat hier keine Strecke.";
                 return false;
             }
 
@@ -161,14 +161,14 @@ namespace MarbleOrchestra.Grid
                 if (remaining.Remove(sequence.Signature)) continue;
                 MusicSequence closest = actual.Find(a => a.Start == sequence.Start) ?? (actual.Count > 0 ? actual[0] : null);
                 difference = closest == null
-                    ? $"No functional track - expected {sequence.Describe(context)}."
-                    : $"Expected {sequence.Describe(context)}, played {closest.Describe(context)}.";
+                    ? $"Keine funktionierende Strecke – erwartet: {sequence.Describe(context)}."
+                    : $"Erwartet: {sequence.Describe(context)}, gespielt: {closest.Describe(context)}.";
                 return false;
             }
 
             if (remaining.Count > 0)
             {
-                difference = "More tracks than in the original solution.";
+                difference = "Mehr Strecken als in der Original-Lösung.";
                 return false;
             }
             return true;

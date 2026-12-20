@@ -100,11 +100,11 @@ namespace MarbleOrchestra.Grid.Editor
             if (sculpt.IsActive && sculpt.Level != level) EndSculpt(apply: sculpt.HasChanges);
 
             EditorGUILayout.LabelField("Terrain", EditorStyles.boldLabel);
-            EditorGUILayout.LabelField("Die Strecke (Tabs Pipe/Content) ist fest – das Terrain passt sich ihr an. Erst ein Basis-Terrain erzeugen, dann von Hand modellieren.", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("Die Strecke (Reiter Karten/Inhalte) ist fest – das Terrain passt sich ihr an. Erst ein Basis-Terrain erzeugen, dann von Hand modellieren.", EditorStyles.wordWrappedMiniLabel);
 
             if (level.SurfaceStyle != SurfaceStyle.SeamlessTerrain)
             {
-                EditorGUILayout.HelpBox("Im Spiel erscheint das Terrain nur mit dem Oberflächenstil „Seamless Terrain“ (Tab Visuals).", MessageType.Info);
+                EditorGUILayout.HelpBox("Im Spiel erscheint das Terrain nur mit der 3D-Oberfläche „Seamless Terrain“ (Reiter Optik).", MessageType.Info);
                 if (GUILayout.Button("Auf Seamless Terrain umstellen"))
                 {
                     Undo.RecordObject(level, "Seamless Terrain einschalten");
@@ -202,7 +202,7 @@ namespace MarbleOrchestra.Grid.Editor
             if (puzzle.Blocks.Count > 0)
             {
                 if (!puzzle.FromAuthoredTerrain)
-                    EditorGUILayout.HelpBox("Die vorhandenen Blöcke stammen aus dem alten Terrain-Puzzle (unten). „Terrain-Blöcke erzeugen“ ersetzt sie.", MessageType.Info);
+                    EditorGUILayout.HelpBox("Die vorhandenen Blöcke stammen aus dem alten Zufallsgenerator. „Terrain-Blöcke erzeugen“ ersetzt sie.", MessageType.Info);
                 else
                 {
                     string inconsistency = TerrainPuzzleLevelBridge.FindInconsistency(level);
@@ -211,7 +211,7 @@ namespace MarbleOrchestra.Grid.Editor
                     else if (matches && puzzle.AuthoredSource != data.ComputeHeightsHash())
                         EditorGUILayout.HelpBox("Das Terrain wurde seit dem Schneiden verändert. Im Spiel gelten noch die alten Blöcke – bitte neu schneiden.", MessageType.Warning);
                     else
-                        EditorGUILayout.LabelField($"{puzzle.Blocks.Count} Blöcke aus diesem Terrain geschnitten – Anordnung {(IsOriginal(puzzle) ? "= Original" : "gemischt")}. Prüfen, Mischen und Vorschau: Abschnitt „Terrain-Puzzle (alt)“ unten.", EditorStyles.wordWrappedMiniLabel);
+                        EditorGUILayout.LabelField($"{puzzle.Blocks.Count} Blöcke aus diesem Terrain geschnitten – Anordnung {(IsOriginal(puzzle) ? "= Original" : "gemischt")}. Prüfen und Vorschau: Abschnitt „Terrain-Puzzle testen“ unten.", EditorStyles.wordWrappedMiniLabel);
                 }
             }
 
@@ -231,7 +231,7 @@ namespace MarbleOrchestra.Grid.Editor
             TerrainPuzzleData puzzle = level.TerrainPuzzle;
             if (puzzle.Blocks.Count > 0 && TerrainPuzzleLevelBridge.FindInconsistency(level) == null && !IsOriginal(puzzle)
                 && !EditorUtility.DisplayDialog("Terrain-Blöcke neu erzeugen?",
-                    "Die Karten sind gerade gemischt. Erzeugen macht diese Anordnung zur neuen Lösung – die bisherige geht verloren.\n\nTipp: vorher „Original wiederherstellen“ (Abschnitt „Terrain-Puzzle (alt)“).",
+                    "Die Karten sind gerade gemischt. Erzeugen macht diese Anordnung zur neuen Lösung – die bisherige geht verloren.\n\nTipp: vorher „Original wiederherstellen“ (Abschnitt „Terrain-Puzzle testen“).",
                     "Trotzdem erzeugen", "Abbrechen")) return;
 
             Undo.RecordObject(level, "Terrain-Blöcke erzeugen");

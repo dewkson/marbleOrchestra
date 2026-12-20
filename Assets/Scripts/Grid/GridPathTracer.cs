@@ -45,7 +45,7 @@ namespace MarbleOrchestra.Grid
     /// a BFS over reciprocal pipe connections inside `bounds`, followed by
     /// a walk back from the first reached Goal. PathValidator runs it on
     /// the live PathGrid; the terrain puzzle (TerrainCompatibilityValidator,
-    /// TerrainGenerator) runs it on plain cell arrays - so both always
+    /// TerrainPuzzlePaths) runs it on plain cell arrays - so both always
     /// agree on which path the marble takes.
     /// </summary>
     public static class GridPathTracer

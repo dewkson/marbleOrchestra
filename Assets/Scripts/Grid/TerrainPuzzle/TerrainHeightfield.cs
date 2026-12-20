@@ -3,7 +3,7 @@ using UnityEngine;
 namespace MarbleOrchestra.Grid
 {
     /// <summary>
-    /// The continuous landscape of a whole level (see TerrainGenerator),
+    /// The continuous landscape of a whole level (see AuthoredTerrainSlicer),
     /// before it is cut into blocks: one height + feature per sample on a
     /// regular lattice over the grid. A cell spans (Resolution - 1) sample
     /// steps, and two neighbouring cells SHARE the samples on their common

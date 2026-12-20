@@ -70,9 +70,9 @@ namespace MarbleOrchestra.Grid
             bool perfect = IsPerfectLandscape(evaluation, area);
 
             string hint = null;
-            if (!playable) hint = FirstTrackProblem(evaluation, area) ?? "No functional track from start to goal.";
+            if (!playable) hint = FirstTrackProblem(evaluation, area) ?? "Keine funktionierende Strecke von Start bis Ziel.";
             else if (!music) hint = musicDifference;
-            else if (!perfect) hint = evaluation.IsOriginalPlacement(area) ? "The landscape still has seams." : "The landscape is not the original one yet.";
+            else if (!perfect) hint = evaluation.IsOriginalPlacement(area) ? "Die Landschaft hat noch Nähte." : "Die Landschaft ist noch nicht die Original-Landschaft.";
             return new PuzzleRating(playable, music, perfect, hint);
         }
 

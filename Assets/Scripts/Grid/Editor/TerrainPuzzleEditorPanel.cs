@@ -6,40 +6,20 @@ using UnityEngine;
 namespace MarbleOrchestra.Grid.Editor
 {
     /// <summary>
-    /// The Level Grid Editor's "Terrain-Puzzle" section (see
-    /// TerrainGenerator): switch it on, tune the generation, generate the
-    /// terrain from the CURRENT (solved) layout, check arrangements, look
-    /// for alternative functional solutions and preview the terrain in 3D.
-    /// Randomize and the drag swap move the blocks along with the pipes
-    /// (see LevelGridEditorWindow.RandomizePipesInArea/SwapPipes).
+    /// The Terrain tab's "Terrain-Puzzle testen" section, below "Terrain-
+    /// Blöcke" (TerrainAuthoringPanel, which cuts the blocks): switch the
+    /// puzzle on, restore the original arrangement, check arrangements
+    /// (stars, seams), look for alternative functional solutions and build
+    /// a 3D preview of an arrangement. Randomize and the drag swap move the
+    /// blocks along with the pipes (see LevelGridEditorWindow.RandomizePipesInArea/SwapPipes).
     /// </summary>
     public class TerrainPuzzleEditorPanel
     {
-        private static readonly System.Collections.Generic.Dictionary<string, string> SettingLabels = new System.Collections.Generic.Dictionary<string, string>
-        {
-            { "seed", "Zufallswert" },
-            { "samplesPerEdge", "Punkte je Blockkante" },
-            { "minTrackHeight", "Mindesthöhe der Rille" },
-            { "defaultStartHeight", "Standard-Starthöhe" },
-            { "trackCorridorHalfWidth", "Halbe Wegbreite" },
-            { "blendDistance", "Übergangsbreite" },
-            { "noiseAmplitude", "Hügelhöhe" },
-            { "noiseFrequency", "Hügeldichte" },
-            { "mountainThreshold", "Berg-Schwelle" },
-            { "lakeThreshold", "See-Schwelle" },
-            { "minTerrainHeight", "Mindesthöhe Gelände" },
-            { "river", "Fluss" },
-            { "riverWidth", "Flussbreite" },
-            { "riverDepth", "Flusstiefe" },
-            { "riverMeander", "Flussschleifen" }
-        };
-
         private const string PreviewRootName = "TerrainPuzzlePreview";
         private static readonly Vector3 PreviewOffset = new Vector3(200f, 0f, 0f); // far away from the game scene
         private const float PreviewCellSize = 1.2f; // PathGrid's default cellSize
 
-        private bool foldout;
-        private bool settingsFoldout;
+        private bool foldout = true;
         private string report;
         private MessageType reportType = MessageType.Info;
 
@@ -47,18 +27,18 @@ namespace MarbleOrchestra.Grid.Editor
 
         public void Draw(LevelData level)
         {
-            foldout = EditorGUILayout.Foldout(foldout, "Terrain-Puzzle (alt)", true, EditorStyles.foldoutHeader);
+            TerrainPuzzleData puzzle = level.TerrainPuzzle;
+            if (puzzle.Blocks.Count == 0) return; // nothing to test before „Terrain-Blöcke erzeugen“
+
+            foldout = EditorGUILayout.Foldout(foldout, new GUIContent("Terrain-Puzzle testen", "Prüfen, mischen und vergleichen der geschnittenen Terrain-Blöcke."), true, EditorStyles.foldoutHeader);
             if (!foldout) return;
 
-            TerrainPuzzleData puzzle = level.TerrainPuzzle;
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
 
-            EditorGUILayout.LabelField("Die Landschaft wird aus der Originallösung erzeugt: erst die funktionierende Strecke bauen, dann „Erzeugen“, dann mischen. Terrain-Blöcke wandern mit ihren Karten, Musik-Trigger bleiben auf ihrem Feld.", EditorStyles.wordWrappedMiniLabel);
+            if (!puzzle.FromAuthoredTerrain)
+                EditorGUILayout.HelpBox("Diese Blöcke stammen noch aus dem alten Zufallsgenerator. Bitte oben mit „Terrain-Blöcke erzeugen“ neu schneiden.", MessageType.Warning);
 
-            if (puzzle.FromAuthoredTerrain)
-                EditorGUILayout.HelpBox("Die Blöcke wurden aus dem Terrain oben geschnitten (Abschnitt „Terrain-Blöcke“). „Erzeugen“ hier würde sie durch eine zufällige Landschaft ersetzen.", MessageType.Info);
-
-            bool enabled = EditorGUILayout.Toggle(new GUIContent("Aktiv", "Das Level läuft als Terrain-Puzzle: Karten tragen Terrain-Blöcke mit sich."), puzzle.Enabled);
+            bool enabled = EditorGUILayout.Toggle(new GUIContent("Aktiv", "Das Level läuft als Terrain-Puzzle: Karten tragen ihre Terrain-Blöcke mit sich, und die Sterne bewerten die Anordnung."), puzzle.Enabled);
             if (enabled != puzzle.Enabled)
             {
                 Undo.RecordObject(level, "Terrain-Puzzle umschalten");
@@ -66,28 +46,11 @@ namespace MarbleOrchestra.Grid.Editor
                 EditorUtility.SetDirty(level);
             }
 
-            settingsFoldout = EditorGUILayout.Foldout(settingsFoldout, "Erzeugung", true);
-            if (settingsFoldout)
-            {
-                SerializedObject serialized = new SerializedObject(level);
-                SerializedProperty settings = serialized.FindProperty("terrainPuzzle").FindPropertyRelative("settings");
-                EditorGUI.indentLevel++;
-                foreach (SerializedProperty child in VisibleChildren(settings))
-                    EditorGUILayout.PropertyField(child, new GUIContent(SettingLabels.TryGetValue(child.name, out string german) ? german : child.displayName, child.tooltip), true);
-                EditorGUI.indentLevel--;
-                serialized.ApplyModifiedProperties();
-            }
-
             DrawStatus(level);
 
-            EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button(new GUIContent("Erzeugen", "Erzeugt die Landschaft aus der aktuellen Anordnung – sie wird zur Referenzlösung."))) Generate(level);
-            GUI.enabled = puzzle.Blocks.Count > 0;
+            bool consistent = TerrainPuzzleLevelBridge.FindInconsistency(level) == null;
             if (GUILayout.Button(new GUIContent("Original wiederherstellen", "Legt jede Karte bzw. jeden Terrain-Block zurück auf ihr ursprüngliches Feld."))) RestoreOriginal(level);
-            GUI.enabled = true;
-            EditorGUILayout.EndHorizontal();
 
-            bool consistent = puzzle.Blocks.Count > 0 && TerrainPuzzleLevelBridge.FindInconsistency(level) == null;
             GUI.enabled = consistent;
             EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button(new GUIContent("Prüfen", "Bewertet die aktuelle Anordnung (Sterne) und prüft, ob sich das Original nahtlos wieder zusammensetzen lässt."))) Check(level);
@@ -95,10 +58,10 @@ namespace MarbleOrchestra.Grid.Editor
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button(new GUIContent("3D-Vorschau Original", "Baut die Originalanordnung neben dem Level in der Scene-Ansicht auf."))) BuildPreview(level, puzzle.GetOriginalPlacement(), "Original");
-            if (GUILayout.Button(new GUIContent("3D-Vorschau Anordnung", "Baut die aktuelle Anordnung neben dem Level in der Scene-Ansicht auf."))) BuildPreview(level, puzzle.GetPlacementArray(), "aktuelle Anordnung");
+            if (GUILayout.Button(new GUIContent("3D-Vorschau Original", "Baut die Blöcke in der Original-Anordnung neben dem Level in der Scene-Ansicht auf."))) BuildPreview(level, puzzle.GetOriginalPlacement(), "Original");
+            if (GUILayout.Button(new GUIContent("3D-Vorschau Anordnung", "Baut die Blöcke in der aktuellen Anordnung neben dem Level in der Scene-Ansicht auf – Nähte zeigen falsch liegende Blöcke."))) BuildPreview(level, puzzle.GetPlacementArray(), "aktuelle Anordnung");
             GUI.enabled = true;
-            if (GUILayout.Button("Vorschau entfernen", GUILayout.Width(140))) RemovePreview();
+            if (GUILayout.Button(new GUIContent("Vorschau entfernen", "Entfernt die 3D-Vorschau aus der Scene-Ansicht."), GUILayout.Width(140))) RemovePreview();
             EditorGUILayout.EndHorizontal();
 
             if (!string.IsNullOrEmpty(report)) EditorGUILayout.HelpBox(report, reportType);
@@ -106,67 +69,27 @@ namespace MarbleOrchestra.Grid.Editor
             EditorGUILayout.EndVertical();
         }
 
-        private static IEnumerable<SerializedProperty> VisibleChildren(SerializedProperty parent)
-        {
-            SerializedProperty iterator = parent.Copy();
-            SerializedProperty end = parent.GetEndProperty();
-            bool enterChildren = true;
-            while (iterator.NextVisible(enterChildren) && !SerializedProperty.EqualContents(iterator, end))
-            {
-                enterChildren = false;
-                yield return iterator.Copy();
-            }
-        }
-
         private static void DrawStatus(LevelData level)
         {
             TerrainPuzzleData puzzle = level.TerrainPuzzle;
-            if (puzzle.Blocks.Count == 0)
-            {
-                EditorGUILayout.HelpBox("Noch keine Landschaft erzeugt.", MessageType.None);
-                return;
-            }
-
             string inconsistency = TerrainPuzzleLevelBridge.FindInconsistency(level);
             if (inconsistency != null)
             {
-                EditorGUILayout.HelpBox($"Landschaft ist veraltet – {inconsistency}\nNach dem Lösen neu erzeugen (oder „Original wiederherstellen“).", MessageType.Warning);
+                EditorGUILayout.HelpBox($"Die Blöcke passen nicht mehr zum Level – {inconsistency}\n„Original wiederherstellen“ oder oben neu schneiden.", MessageType.Warning);
                 return;
             }
 
-            int movable = 0, onPath = 0, drops = 0;
+            int movable = 0, onPath = 0;
             foreach (TerrainBlockData block in puzzle.Blocks)
             {
                 if (!block.IsFixed) movable++;
                 if (block.OnOriginalPath) onPath++;
-                if (block.DropSteps > 0) drops++;
             }
             bool isOriginal = true;
             int[] original = puzzle.GetOriginalPlacement();
             for (int i = 0; i < original.Length; i++) if (original[i] != puzzle.Placement[i]) { isOriginal = false; break; }
 
-            EditorGUILayout.LabelField($"{puzzle.Blocks.Count} Blöcke ({movable} beweglich, {onPath} auf der Strecke, {drops} mit Stufe) – Anordnung {(isOriginal ? "= Original" : "gemischt")}", EditorStyles.miniLabel);
-        }
-
-        private void Generate(LevelData level)
-        {
-            TerrainPuzzleData puzzle = level.TerrainPuzzle;
-            if (puzzle.Blocks.Count > 0 && TerrainPuzzleLevelBridge.FindInconsistency(level) == null)
-            {
-                int[] original = puzzle.GetOriginalPlacement();
-                bool isOriginal = true;
-                for (int i = 0; i < original.Length; i++) if (original[i] != puzzle.Placement[i]) { isOriginal = false; break; }
-                if (!isOriginal && !EditorUtility.DisplayDialog("Landschaft neu erzeugen?",
-                        "Die aktuelle Anordnung ist gemischt. Erzeugen macht sie zur neuen Referenzlösung – die bisherige Lösung geht verloren.\n\nTipp: vorher „Original wiederherstellen“.",
-                        "Trotzdem erzeugen", "Abbrechen")) return;
-            }
-
-            Undo.RecordObject(level, "Terrain-Puzzle erzeugen");
-            bool success = TerrainPuzzleLevelBridge.Generate(level, out string text);
-            if (success && !puzzle.Enabled) puzzle.SetEnabled(true);
-            EditorUtility.SetDirty(level);
-            report = text;
-            reportType = success ? MessageType.Info : MessageType.Error;
+            EditorGUILayout.LabelField($"{puzzle.Blocks.Count} Blöcke ({movable} beweglich, {onPath} auf der Strecke) – Anordnung {(isOriginal ? "= Original" : "gemischt")}", EditorStyles.miniLabel);
         }
 
         private void RestoreOriginal(LevelData level)
@@ -174,7 +97,7 @@ namespace MarbleOrchestra.Grid.Editor
             TerrainPuzzleData puzzle = level.TerrainPuzzle;
             if (!puzzle.HasTerrainFor(level.Width, level.Height))
             {
-                report = "Landschaft passt nicht zur Grid-Größe – bitte neu erzeugen.";
+                report = "Die Blöcke passen nicht zur Rastergröße – bitte oben neu schneiden.";
                 reportType = MessageType.Error;
                 return;
             }
@@ -208,7 +131,7 @@ namespace MarbleOrchestra.Grid.Editor
             int areaIndex = 0;
             foreach (RectInt area in context.Areas())
             {
-                string name = level.SubLevels.Count > 0 ? level.SubLevels[areaIndex].Name : "Grid";
+                string name = level.SubLevels.Count > 0 ? level.SubLevels[areaIndex].Name : "Raster";
                 bool perfect = original.IsPerfect(area);
                 originalOk &= perfect;
                 PuzzleRating rating = reference.Rate(current, area);
@@ -240,7 +163,7 @@ namespace MarbleOrchestra.Grid.Editor
             int areaIndex = 0;
             foreach (RectInt area in context.Areas())
             {
-                string name = level.SubLevels.Count > 0 ? level.SubLevels[areaIndex].Name : "Grid";
+                string name = level.SubLevels.Count > 0 ? level.SubLevels[areaIndex].Name : "Raster";
                 List<TerrainCompatibilityValidator.AlternativeArrangement> alternatives = TerrainCompatibilityValidator.FindAlternativeArrangements(puzzle, context, area, 50);
                 text.AppendLine($"[{name}] {alternatives.Count}{(alternatives.Count >= 50 ? "+" : "")} funktionierende alternative Anordnung(en), eine Vertauschung entfernt.");
                 for (int i = 0; i < alternatives.Count && i < 4; i++)
@@ -255,7 +178,7 @@ namespace MarbleOrchestra.Grid.Editor
             }
 
             List<List<TerrainBlockData>> groups = TerrainCompatibilityValidator.FindEquivalentGroups(puzzle);
-            text.AppendLine($"{groups.Count} Gruppe(n) funktional gleichwertiger Blöcke (gleiche Öffnungen + gleiche Stufe, andere Landschaft):");
+            text.AppendLine($"{groups.Count} Gruppe(n) funktional gleichwertiger Blöcke (gleiche Öffnungen, andere Landschaft):");
             for (int i = 0; i < groups.Count && i < 6; i++)
             {
                 List<string> members = new List<string>();
@@ -310,14 +233,12 @@ namespace MarbleOrchestra.Grid.Editor
         private static string YesNo(bool value) => value ? "ja" : "nein";
         private static string Stars(PuzzleRating rating) => new string('★', rating.Stars) + new string('☆', 3 - rating.Stars);
 
-        /// Short per-cell label for the grid overlay: block id and its drop.
+        /// Short per-cell label for the grid overlay: the block id.
         public static string CellLabel(LevelData level, int cellIndex)
         {
             TerrainPuzzleData puzzle = level.TerrainPuzzle;
             TerrainBlockData block = puzzle.GetBlock(puzzle.GetBlockIdAt(cellIndex));
-            if (block == null) return null;
-            string drop = block.DropSteps > 0 ? $" ↓{block.DropSteps}" : "";
-            return $"#{block.BlockId}{drop}";
+            return block != null ? $"#{block.BlockId}" : null;
         }
     }
 }

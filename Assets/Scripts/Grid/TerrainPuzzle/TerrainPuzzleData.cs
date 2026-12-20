@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MarbleOrchestra.Grid
 {
     /// <summary>
-    /// The terrain puzzle of one level (see TerrainGenerator), stored on
+    /// The terrain puzzle of one level (see AuthoredTerrainSlicer), stored on
     /// LevelData: the generation settings, every terrain block cut from
     /// the generated landscape, and which block lies on which cell right
     /// now (Placement - the layout the player starts from, shuffled by the
@@ -27,7 +27,7 @@ namespace MarbleOrchestra.Grid
     {
         public const int NoBlock = -1;
 
-        [Tooltip("Enables the terrain puzzle for this level (see TerrainGenerator).")]
+        [Tooltip("Schaltet das Terrain-Puzzle für dieses Level ein: Karten tragen ihre Terrain-Blöcke mit sich.")]
         [SerializeField] private bool enabled;
         [SerializeField] private TerrainGenerationSettings settings = new TerrainGenerationSettings();
         [SerializeField] private int generatedWidth;
@@ -35,8 +35,8 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private List<TerrainBlockData> blocks = new List<TerrainBlockData>();
         [SerializeField] private List<int> placement = new List<int>();
         [SerializeField] private float minTrackHeight; // lowest groove a valid arrangement may reach - settings.minTrackHeight, or lower if the original solution itself goes lower (trigger falls)
-        [SerializeField] private string authoredSource;     // hash of the authored terrain (TerrainAuthoringData) the blocks were cut from - empty: TerrainGenerator (ticket 0085, Phase 5)
-        [SerializeField] private float trackInclineDegrees; // the track system's slope of straight Normal blocks at cutting time - 0 for TerrainGenerator blocks
+        [SerializeField] private string authoredSource;     // hash of the authored terrain (TerrainAuthoringData) the blocks were cut from - empty: blocks of the old random generator (ticket 0085, Phase 5)
+        [SerializeField] private float trackInclineDegrees; // the track system's slope of straight Normal blocks at cutting time - 0 for blocks of the old random generator
         [SerializeField] private float trackCellSize;
 
         public bool Enabled => enabled;
@@ -49,14 +49,14 @@ namespace MarbleOrchestra.Grid
         public float MinTrackHeight => minTrackHeight;
 
         /// The blocks were cut from the level's authored terrain (see
-        /// AuthoredTerrainSlicer), not made by TerrainGenerator.
+        /// AuthoredTerrainSlicer), not made by the old random generator.
         public bool FromAuthoredTerrain => !string.IsNullOrEmpty(authoredSource);
         public string AuthoredSource => authoredSource;
 
         /// Height a straight Normal block's own slope takes off the groove
         /// (TrackConstraintSolver.SurfaceInclination) - the validator's
         /// height chain includes it, so it matches the game's track. 0 for
-        /// TerrainGenerator blocks (their chain never had slopes).
+        /// blocks of the old random generator (their chain never had slopes).
         public float StraightTrackDrop => trackCellSize * Mathf.Tan(trackInclineDegrees * Mathf.Deg2Rad);
 
         /// After Assign: the blocks come from an authored terrain.
@@ -132,8 +132,8 @@ namespace MarbleOrchestra.Grid
         /// is true in 15-Puzzle, where a card-less cell is the empty slot.
         public string FindInconsistency(int width, int height, Func<int, PipeDefinition> pipeAt, Func<int, bool> blockedAt, bool fifteenPuzzle)
         {
-            if (blocks.Count == 0) return "No terrain generated yet.";
-            if (!HasTerrainFor(width, height)) return $"Terrain was generated for a {generatedWidth}x{generatedHeight} grid, the level is now {width}x{height}.";
+            if (blocks.Count == 0) return "Noch keine Terrain-Blöcke erzeugt.";
+            if (!HasTerrainFor(width, height)) return $"Die Blöcke wurden für ein {generatedWidth}×{generatedHeight}-Raster erzeugt, das Level ist jetzt {width}×{height}.";
 
             HashSet<int> seen = new HashSet<int>();
             for (int i = 0; i < placement.Count; i++)
@@ -143,23 +143,23 @@ namespace MarbleOrchestra.Grid
                 PipeDefinition pipe = pipeAt(i);
                 bool blocked = blockedAt(i);
 
-                if (placement[i] != NoBlock && !seen.Add(placement[i])) return $"Block {placement[i]} is placed twice (e.g. on {cell}).";
+                if (placement[i] != NoBlock && !seen.Add(placement[i])) return $"Block {placement[i]} liegt doppelt (z. B. auf {cell}).";
 
                 if (blocked)
                 {
-                    if (block == null || block.Kind != TerrainBlockKind.Fixed) return $"Cell {cell} is blocked but has no fixed terrain block.";
+                    if (block == null || block.Kind != TerrainBlockKind.Fixed) return $"Zelle {cell} ist blockiert, hat aber keinen festen Terrain-Block.";
                     continue;
                 }
 
                 if (block == null)
                 {
-                    if (pipe != null) return $"Cell {cell} holds a pipe without a terrain block.";
-                    if (!fifteenPuzzle) return $"Empty cell {cell} has no terrain block.";
+                    if (pipe != null) return $"Zelle {cell} hat eine Karte ohne Terrain-Block.";
+                    if (!fifteenPuzzle) return $"Leere Zelle {cell} hat keinen Terrain-Block.";
                     continue;
                 }
 
-                if (block.Kind == TerrainBlockKind.Fixed) return $"Fixed block {block.BlockId} lies on the unblocked cell {cell}.";
-                if (block.Pipe != pipe) return $"Cell {cell}: pipe '{(pipe != null ? pipe.PipeId : "-")}' does not match block {block.BlockId} ('{(block.Pipe != null ? block.Pipe.PipeId : "-")}').";
+                if (block.Kind == TerrainBlockKind.Fixed) return $"Fester Block {block.BlockId} liegt auf der nicht blockierten Zelle {cell}.";
+                if (block.Pipe != pipe) return $"Zelle {cell}: Karte '{(pipe != null ? pipe.PipeId : "-")}' passt nicht zu Block {block.BlockId} ('{(block.Pipe != null ? block.Pipe.PipeId : "-")}').";
             }
             return null;
         }

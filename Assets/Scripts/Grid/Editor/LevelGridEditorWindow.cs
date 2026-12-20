@@ -35,7 +35,7 @@ namespace MarbleOrchestra.Grid.Editor
             Erase
         }
 
-        private static readonly string[] LayerTabLabels = { "Pipe", "Content", "Visuals", "Terrain" };
+        private static readonly string[] LayerTabLabels = { "Karten", "Inhalte", "Optik", "Terrain" };
         private static readonly string[] VisualToolLabels = { "Auswählen", "Effekt malen", "Radierer" };
         private static readonly Color DefaultTerrainColor = new Color(0.30f, 0.45f, 0.20f); // TrackBlockSpawner's own default terrain color (see 0032)
 
@@ -173,7 +173,7 @@ namespace MarbleOrchestra.Grid.Editor
             int required = level.Width * level.Height;
             if (level.Pipes.Count != required || level.Contents.Count != required || level.Blocked.Count != required || level.HeightOverrides.Count != required || level.BlockedLooks.Count != required || level.BlockColorOverrides.Count != required || level.VisualEffects.Count != required)
             {
-                Undo.RecordObject(level, "Fix Level Grid List Sizes");
+                Undo.RecordObject(level, "Listengrößen korrigieren");
                 level.EnsureListSizes();
                 EditorUtility.SetDirty(level);
             }
@@ -200,7 +200,7 @@ namespace MarbleOrchestra.Grid.Editor
 
         private void OnGUI()
         {
-            LevelData newLevel = (LevelData)EditorGUILayout.ObjectField("Level", level, typeof(LevelData), false);
+            LevelData newLevel = (LevelData)EditorGUILayout.ObjectField(new GUIContent("Level", "Das Level-Asset, das bearbeitet wird. Alle Änderungen landen direkt in diesem Asset."), level, typeof(LevelData), false);
             if (newLevel != level)
             {
                 Bind(newLevel);
@@ -208,7 +208,7 @@ namespace MarbleOrchestra.Grid.Editor
 
             if (level == null)
             {
-                EditorGUILayout.HelpBox("Select or assign a LevelData asset to edit its grid.", MessageType.Info);
+                EditorGUILayout.HelpBox("Oben ein Level (LevelData-Asset) auswählen, um sein Raster zu bearbeiten.", MessageType.Info);
                 return;
             }
 
@@ -254,7 +254,7 @@ namespace MarbleOrchestra.Grid.Editor
             EditorGUILayout.EndHorizontal();
         }
 
-        private static readonly string[] GameModeTabLabels = { "Card Swap", "15-Puzzle" };
+        private static readonly string[] GameModeTabLabels = { "Karten tauschen", "15-Puzzle" };
 
         /// One tab per GameMode (see 0063/0064) - the selected tab IS the
         /// level's game mode, followed by that mode's own section: Card
@@ -266,7 +266,7 @@ namespace MarbleOrchestra.Grid.Editor
             GameMode newMode = (GameMode)GUILayout.Toolbar((int)level.GameMode, GameModeTabLabels);
             if (newMode != level.GameMode)
             {
-                Undo.RecordObject(level, "Set Game Mode");
+                Undo.RecordObject(level, "Spielmodus ändern");
                 level.SetGameMode(newMode);
                 EditorUtility.SetDirty(level);
             }
@@ -294,7 +294,7 @@ namespace MarbleOrchestra.Grid.Editor
 
             if (level.SubLevels.Count == 0)
             {
-                DrawFreeCellCount("Ganzes Grid", new RectInt(0, 0, level.Width, level.Height));
+                DrawFreeCellCount("Ganzes Raster", new RectInt(0, 0, level.Width, level.Height));
                 return;
             }
 
@@ -317,11 +317,11 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawResizeControls()
         {
             EditorGUILayout.BeginHorizontal();
-            pendingWidth = EditorGUILayout.IntField("Width", pendingWidth);
-            pendingHeight = EditorGUILayout.IntField("Height", pendingHeight);
-            if (GUILayout.Button("Apply Resize", GUILayout.Width(100)))
+            pendingWidth = EditorGUILayout.IntField(new GUIContent("Breite", "Anzahl der Spalten des Rasters. Wird erst mit „Größe übernehmen“ angewendet."), pendingWidth);
+            pendingHeight = EditorGUILayout.IntField(new GUIContent("Höhe", "Anzahl der Zeilen des Rasters. Wird erst mit „Größe übernehmen“ angewendet."), pendingHeight);
+            if (GUILayout.Button(new GUIContent("Größe übernehmen", "Ändert die Rastergröße auf Breite × Höhe. Zellen außerhalb des neuen Rasters gehen verloren (Rückgängig ist möglich)."), GUILayout.Width(120)))
             {
-                Undo.RecordObject(level, "Resize Level Grid");
+                Undo.RecordObject(level, "Rastergröße ändern");
                 level.ResizeGrid(pendingWidth, pendingHeight);
                 EditorUtility.SetDirty(level);
                 pendingWidth = level.Width;
@@ -337,13 +337,13 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawLoopLengthControl()
         {
             int newLoopLength = EditorGUILayout.IntField(
-                new GUIContent("Takt (Loop Length Steps)", "Wie viele Beats der gemeinsame Loop hat, bevor alle Bahnen wieder auf demselben Downbeat neu starten. 0 = jede Bahn loopt mit ihrer eigenen Schrittzahl. SubLevels können unten einen eigenen Takt setzen (0 = diesen verwenden)."),
+                new GUIContent("Takt (Schritte pro Loop)", "Wie viele Beats der gemeinsame Loop hat, bevor alle Bahnen wieder auf demselben Downbeat neu starten. 0 = jede Bahn loopt mit ihrer eigenen Schrittzahl. SubLevels können unten einen eigenen Takt setzen (0 = diesen verwenden)."),
                 level.LoopLengthSteps);
             newLoopLength = Mathf.Max(0, newLoopLength);
 
             if (newLoopLength != level.LoopLengthSteps)
             {
-                Undo.RecordObject(level, "Set Loop Length Steps");
+                Undo.RecordObject(level, "Takt ändern");
                 level.SetLoopLengthSteps(newLoopLength);
                 EditorUtility.SetDirty(level);
             }
@@ -361,22 +361,22 @@ namespace MarbleOrchestra.Grid.Editor
         /// feedback in the 2D planning view (see PipeVisual.UpdateFrameColor).
         private void DrawCardStylePanel()
         {
-            cardStyleFoldout = EditorGUILayout.Foldout(cardStyleFoldout, "Card Style", true);
+            cardStyleFoldout = EditorGUILayout.Foldout(cardStyleFoldout, new GUIContent("Kartenstil", "Aussehen der Karten in der 2D-Planungsansicht: Rahmenbreite, Rohre über Bildern und die Rahmenfarben, die den Zustand einer Karte anzeigen."), true);
             if (!cardStyleFoldout) return;
 
             EditorGUI.indentLevel++;
             DrawCardBorderWidthControl();
             DrawShowPipesOnImagesControl();
 
-            Color normal = EditorGUILayout.ColorField("Border", level.CardBorderColor);
-            Color locked = EditorGUILayout.ColorField("Border (Locked)", level.LockedBorderColor);
-            Color blocked = EditorGUILayout.ColorField("Border (Blocked)", level.BlockedBorderColor);
-            Color complete = EditorGUILayout.ColorField("Border (Valid Path)", level.PathCompleteBorderColor);
+            Color normal = EditorGUILayout.ColorField(new GUIContent("Rahmen", "Rahmenfarbe einer normalen, beweglichen Karte."), level.CardBorderColor);
+            Color locked = EditorGUILayout.ColorField(new GUIContent("Rahmen (gesperrt)", "Rahmenfarbe einer gesperrten Karte, die der Spieler nicht bewegen kann."), level.LockedBorderColor);
+            Color blocked = EditorGUILayout.ColorField(new GUIContent("Rahmen (blockiert)", "Rahmenfarbe einer blockierten Zelle (nicht bebaubar)."), level.BlockedBorderColor);
+            Color complete = EditorGUILayout.ColorField(new GUIContent("Rahmen (gültige Strecke)", "Rahmenfarbe der Karten, sobald sie eine vollständige Strecke von Start bis Ziel bilden."), level.PathCompleteBorderColor);
 
             if (normal != level.CardBorderColor || locked != level.LockedBorderColor ||
                 blocked != level.BlockedBorderColor || complete != level.PathCompleteBorderColor)
             {
-                Undo.RecordObject(level, "Set Card Border Colors");
+                Undo.RecordObject(level, "Rahmenfarben ändern");
                 level.SetCardBorderColors(normal, locked, blocked, complete);
                 EditorUtility.SetDirty(level);
             }
@@ -386,12 +386,12 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawShowPipesOnImagesControl()
         {
             bool show = EditorGUILayout.Toggle(
-                new GUIContent("Show Pipes On Images", "Weiße Rohre (Hub/Arme) über den Kartenbildern anzeigen. Ausschalten, wenn die Rohre schon auf den Sprites zu sehen sind."),
+                new GUIContent("Rohre über Bildern", "Weiße Rohre (Hub/Arme) über den Kartenbildern anzeigen. Ausschalten, wenn die Rohre schon auf den Sprites zu sehen sind."),
                 level.ShowPipesOnImageCards);
 
             if (show == level.ShowPipesOnImageCards) return;
 
-            Undo.RecordObject(level, "Toggle Show Pipes On Images");
+            Undo.RecordObject(level, "Rohre über Bildern umschalten");
             level.SetShowPipesOnImageCards(show);
             EditorUtility.SetDirty(level);
         }
@@ -401,12 +401,12 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawCardBorderWidthControl()
         {
             float newThickness = EditorGUILayout.Slider(
-                new GUIContent("Card Border Width", "Rahmenbreite aller Karten mit Bild in diesem Level, als Anteil der Kartenkante."),
+                new GUIContent("Rahmenbreite", "Rahmenbreite aller Karten mit Bild in diesem Level, als Anteil der Kartenkante. 0 = kein Rahmen, 0,3 = sehr breiter Rahmen."),
                 level.CardBorderThickness, 0f, 0.3f);
 
             if (Mathf.Approximately(newThickness, level.CardBorderThickness)) return;
 
-            Undo.RecordObject(level, "Set Card Border Width");
+            Undo.RecordObject(level, "Rahmenbreite ändern");
             level.SetCardBorderThickness(newThickness);
             EditorUtility.SetDirty(level);
         }
@@ -420,7 +420,7 @@ namespace MarbleOrchestra.Grid.Editor
         /// same frame it's drawn in.
         private void DrawSubLevelPanel()
         {
-            subLevelsFoldout = EditorGUILayout.Foldout(subLevelsFoldout, "SubLevels", true);
+            subLevelsFoldout = EditorGUILayout.Foldout(subLevelsFoldout, new GUIContent("SubLevels", "Teilbereiche des Rasters, die nacheinander gelöst werden – jeder mit eigenem Bereich, eigener Starthöhe, eigenem Takt und Icon. Die Reihenfolge der Liste ist die Spielreihenfolge."), true);
             if (!subLevelsFoldout) return;
 
             int removeIndex = -1;
@@ -435,7 +435,7 @@ namespace MarbleOrchestra.Grid.Editor
                 Rect swatch = GUILayoutUtility.GetRect(14, 14, GUILayout.Width(14), GUILayout.Height(14));
                 EditorGUI.DrawRect(swatch, SubLevelColor(i));
 
-                if (GUILayout.Button("Select", GUILayout.Width(50)))
+                if (GUILayout.Button(new GUIContent("Wählen", "Hebt diesen SubLevel im Raster hervor."), GUILayout.Width(50)))
                 {
                     selectedSubLevelIndex = i;
                 }
@@ -443,34 +443,34 @@ namespace MarbleOrchestra.Grid.Editor
                 string newName = EditorGUILayout.TextField(subLevel.Name, GUILayout.Width(100));
                 if (newName != subLevel.Name)
                 {
-                    Undo.RecordObject(level, "Rename SubLevel");
+                    Undo.RecordObject(level, "SubLevel umbenennen");
                     level.SetSubLevelName(i, newName);
                     EditorUtility.SetDirty(level);
                 }
 
                 RectInt area = subLevel.Area;
-                EditorGUILayout.LabelField("x", GUILayout.Width(10));
+                EditorGUILayout.LabelField(new GUIContent("x", "Linke Spalte des Bereichs (0 = ganz links)."), GUILayout.Width(10));
                 int x = EditorGUILayout.IntField(area.x, GUILayout.Width(30));
-                EditorGUILayout.LabelField("y", GUILayout.Width(10));
+                EditorGUILayout.LabelField(new GUIContent("y", "Untere Zeile des Bereichs (0 = ganz unten)."), GUILayout.Width(10));
                 int y = EditorGUILayout.IntField(area.y, GUILayout.Width(30));
-                EditorGUILayout.LabelField("w", GUILayout.Width(12));
+                EditorGUILayout.LabelField(new GUIContent("B", "Breite des Bereichs in Zellen."), GUILayout.Width(12));
                 int w = EditorGUILayout.IntField(area.width, GUILayout.Width(30));
-                EditorGUILayout.LabelField("h", GUILayout.Width(12));
+                EditorGUILayout.LabelField(new GUIContent("H", "Höhe des Bereichs in Zellen."), GUILayout.Width(12));
                 int h = EditorGUILayout.IntField(area.height, GUILayout.Width(30));
 
                 RectInt newArea = new RectInt(x, y, Mathf.Max(1, w), Mathf.Max(1, h));
                 if (!newArea.Equals(area))
                 {
-                    Undo.RecordObject(level, "Resize SubLevel Area");
+                    Undo.RecordObject(level, "SubLevel-Bereich ändern");
                     level.SetSubLevelArea(i, newArea);
                     EditorUtility.SetDirty(level);
                 }
 
-                EditorGUILayout.LabelField(new GUIContent("Y0", "Fallback world/spawner-local height for this SubLevel's cells (TrackBlockSpawner.ResolveStartHeight) - a per-cell Custom Height set on a Start pipe or blocked cell (Selected Cell panel) takes priority over this."), GUILayout.Width(20));
+                EditorGUILayout.LabelField(new GUIContent("Y0", "Starthöhe dieses SubLevels: auf dieser Höhe beginnt die Rille am Start, alle weiteren Blöcke hängen daran. Größer = die ganze Strecke liegt höher. Eine eigene Höhe an einer Start-Karte oder blockierten Zelle (Abschnitt „Ausgewählte Zelle“) hat Vorrang."), GUILayout.Width(20));
                 float startHeight = EditorGUILayout.FloatField(subLevel.StartHeight, GUILayout.Width(40));
                 if (!Mathf.Approximately(startHeight, subLevel.StartHeight))
                 {
-                    Undo.RecordObject(level, "Set SubLevel Start Height");
+                    Undo.RecordObject(level, "SubLevel-Starthöhe ändern");
                     level.SetSubLevelStartHeight(i, startHeight);
                     EditorUtility.SetDirty(level);
                 }
@@ -479,7 +479,7 @@ namespace MarbleOrchestra.Grid.Editor
                 int subLevelLoop = Mathf.Max(0, EditorGUILayout.IntField(subLevel.LoopLengthSteps, GUILayout.Width(30)));
                 if (subLevelLoop != subLevel.LoopLengthSteps)
                 {
-                    Undo.RecordObject(level, "Set SubLevel Takt");
+                    Undo.RecordObject(level, "SubLevel-Takt ändern");
                     level.SetSubLevelLoopLengthSteps(i, subLevelLoop);
                     EditorUtility.SetDirty(level);
                 }
@@ -488,7 +488,7 @@ namespace MarbleOrchestra.Grid.Editor
                 Sprite icon = (Sprite)EditorGUILayout.ObjectField(subLevel.Icon, typeof(Sprite), false, GUILayout.Width(110));
                 if (icon != subLevel.Icon)
                 {
-                    Undo.RecordObject(level, "Set SubLevel Icon");
+                    Undo.RecordObject(level, "SubLevel-Icon ändern");
                     level.SetSubLevelIcon(i, icon);
                     EditorUtility.SetDirty(level);
                 }
@@ -499,22 +499,22 @@ namespace MarbleOrchestra.Grid.Editor
                 // RandomizePipesInArea) - shuffling across the whole grid
                 // would mix pipes between SubLevels that are meant to be
                 // independent puzzles.
-                if (GUILayout.Button("Randomize", GUILayout.Width(80))) RandomizePipesInArea(area);
+                if (GUILayout.Button(new GUIContent("Mischen", "Mischt die beweglichen Karten innerhalb dieses SubLevels zufällig durch."), GUILayout.Width(80))) RandomizePipesInArea(area);
 
                 GUI.enabled = i > 0;
-                if (GUILayout.Button("↑", GUILayout.Width(20))) { moveFrom = i; moveTo = i - 1; }
+                if (GUILayout.Button(new GUIContent("↑", "In der Spielreihenfolge nach vorne."), GUILayout.Width(20))) { moveFrom = i; moveTo = i - 1; }
                 GUI.enabled = i < level.SubLevels.Count - 1;
-                if (GUILayout.Button("↓", GUILayout.Width(20))) { moveFrom = i; moveTo = i + 1; }
+                if (GUILayout.Button(new GUIContent("↓", "In der Spielreihenfolge nach hinten."), GUILayout.Width(20))) { moveFrom = i; moveTo = i + 1; }
                 GUI.enabled = true;
 
-                if (GUILayout.Button("Remove", GUILayout.Width(60))) removeIndex = i;
+                if (GUILayout.Button(new GUIContent("Entfernen", "Löscht diesen SubLevel. Die Karten im Raster bleiben erhalten."), GUILayout.Width(70))) removeIndex = i;
 
                 EditorGUILayout.EndHorizontal();
             }
 
             if (moveFrom >= 0)
             {
-                Undo.RecordObject(level, "Reorder SubLevels");
+                Undo.RecordObject(level, "SubLevels umsortieren");
                 level.MoveSubLevel(moveFrom, moveTo);
                 selectedSubLevelIndex = moveTo;
                 EditorUtility.SetDirty(level);
@@ -522,16 +522,16 @@ namespace MarbleOrchestra.Grid.Editor
 
             if (removeIndex >= 0)
             {
-                Undo.RecordObject(level, "Remove SubLevel");
+                Undo.RecordObject(level, "SubLevel entfernen");
                 level.RemoveSubLevelAt(removeIndex);
                 if (selectedSubLevelIndex >= level.SubLevels.Count) selectedSubLevelIndex = level.SubLevels.Count - 1;
                 EditorUtility.SetDirty(level);
             }
 
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Add SubLevel", GUILayout.Width(120)))
+            if (GUILayout.Button(new GUIContent("SubLevel hinzufügen", "Legt einen neuen SubLevel über das ganze Raster an; Bereich danach anpassen."), GUILayout.Width(140)))
             {
-                Undo.RecordObject(level, "Add SubLevel");
+                Undo.RecordObject(level, "SubLevel hinzufügen");
                 level.AddSubLevel($"SubLevel {level.SubLevels.Count + 1}", new RectInt(0, 0, level.Width, level.Height));
                 selectedSubLevelIndex = level.SubLevels.Count - 1;
                 EditorUtility.SetDirty(level);
@@ -542,7 +542,7 @@ namespace MarbleOrchestra.Grid.Editor
             // at runtime), so Randomize still needs a home here rather
             // than just disappearing for these simpler, un-sublevel'd
             // level assets.
-            if (level.SubLevels.Count == 0 && GUILayout.Button("Randomize (whole grid)", GUILayout.Width(150)))
+            if (level.SubLevels.Count == 0 && GUILayout.Button(new GUIContent("Mischen (ganzes Raster)", "Mischt alle beweglichen Karten des Levels zufällig durch."), GUILayout.Width(160)))
             {
                 RandomizePipesInArea(new RectInt(0, 0, level.Width, level.Height));
             }
@@ -584,12 +584,12 @@ namespace MarbleOrchestra.Grid.Editor
                 return;
             }
 
-            EditorGUILayout.LabelField("Contents", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(new GUIContent("Inhalte", "Was auf einer Zelle liegt, z. B. ein Sound-Trigger. Inhalt auswählen und Zellen anklicken; Inhalte bleiben auf ihrer Zelle, auch wenn Karten getauscht werden."), EditorStyles.boldLabel);
 
             paletteScroll = EditorGUILayout.BeginScrollView(paletteScroll, GUILayout.Height(160));
 
             bool eraserSelected = !useCustomContent && selectedBrush == null;
-            if (DrawPaletteEntry("Eraser", Color.clear, eraserSelected))
+            if (DrawPaletteEntry("Radierer", Color.clear, eraserSelected))
             {
                 selectedBrush = null;
                 useCustomContent = false;
@@ -623,8 +623,8 @@ namespace MarbleOrchestra.Grid.Editor
         /// instead of a separate layer/tab.
         private void DrawPipePalette()
         {
-            EditorGUILayout.LabelField("Pipe Patterns", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox("Drag a pattern onto a cell to place it, or the Blocked tile to mark it unbuildable. Drag an already-placed cell onto another to swap them. Click a cell to select it and toggle its attributes below. Shift/Ctrl-click to add or remove cells from a multi-selection and edit shared attributes for all of them at once. Right-click a cell to clear it (a blocked cell unblocks, an empty cell gets blocked).", MessageType.None);
+            EditorGUILayout.LabelField(new GUIContent("Kartenmuster", "Alle möglichen Karten nach ihren Öffnungen. Ein Muster auf eine Zelle ziehen legt dort eine Karte mit diesen Öffnungen ab."), EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox("Muster auf eine Zelle ziehen, um eine Karte zu legen – oder „Blockiert“, um die Zelle unbebaubar zu machen. Eine belegte Zelle auf eine andere ziehen tauscht die beiden. Zelle anklicken wählt sie aus; ihre Eigenschaften stehen unten. Shift/Strg-Klick fügt Zellen zur Mehrfachauswahl hinzu oder entfernt sie. Rechtsklick leert eine Zelle (eine blockierte wird freigegeben, eine leere blockiert).", MessageType.None);
 
             DrawPatternGrid();
 
@@ -632,7 +632,7 @@ namespace MarbleOrchestra.Grid.Editor
             DrawBlockedPatternRow();
 
             EditorGUILayout.Space();
-            if (GUILayout.Button("Block Empty Cells") && ConfirmBlockEmptyCells()) FillEmptyCellsWithBlocked();
+            if (GUILayout.Button(new GUIContent("Leere Zellen blockieren", "Blockiert alle Zellen ohne Karte und ohne Inhalt.")) && ConfirmBlockEmptyCells()) FillEmptyCellsWithBlocked();
 
             if (selectedCellIndices.Count > 1)
             {
@@ -703,7 +703,7 @@ namespace MarbleOrchestra.Grid.Editor
 
             EditorGUILayout.BeginHorizontal();
             DrawBlockedPatternEntry(boxSize);
-            EditorGUILayout.LabelField("Blocked", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField(new GUIContent("Blockiert", "Auf eine Zelle ziehen: Die Zelle ist nicht bebaubar, Karten können dort weder liegen noch hingeschoben werden."), EditorStyles.miniLabel);
             EditorGUILayout.EndHorizontal();
         }
 
@@ -737,7 +737,7 @@ namespace MarbleOrchestra.Grid.Editor
         private bool ConfirmBlockEmptyCells()
         {
             if (level.GameMode != GameMode.FifteenPuzzle) return true;
-            return EditorUtility.DisplayDialog("Block Empty Cells",
+            return EditorUtility.DisplayDialog("Leere Zellen blockieren",
                 "Im 15-Puzzle-Modus sind leere Zellen die freien Zellen. Wirklich alle leeren Zellen (ohne Content) blockieren?",
                 "Blockieren", "Abbrechen");
         }
@@ -762,7 +762,7 @@ namespace MarbleOrchestra.Grid.Editor
 
                 if (!changed)
                 {
-                    Undo.RecordObject(level, "Block Empty Cells");
+                    Undo.RecordObject(level, "Leere Zellen blockieren");
                     changed = true;
                 }
                 level.SetBlockedAt(index, true);
@@ -785,11 +785,11 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawCellAttributesPanel()
         {
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Selected Cell", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Ausgewählte Zelle", EditorStyles.boldLabel);
 
             if (!selectedCellIndex.HasValue)
             {
-                EditorGUILayout.HelpBox("Click a cell to select it.", MessageType.None);
+                EditorGUILayout.HelpBox("Eine Zelle anklicken, um sie auszuwählen.", MessageType.None);
                 return;
             }
 
@@ -797,7 +797,7 @@ namespace MarbleOrchestra.Grid.Editor
 
             if (level.IsBlockedAt(index))
             {
-                EditorGUILayout.HelpBox("Blocked cell. Isolated blocked/unused regions the surrounding terrain can't interpolate a height for settle at the height below, falling back to the SubLevel's own Start Height if none is set.", MessageType.None);
+                EditorGUILayout.HelpBox("Blockierte Zelle. Abgeschnittene blockierte oder ungenutzte Bereiche, für die sich aus der Umgebung keine Höhe ableiten lässt, liegen auf der Höhe unten – ohne eigene Höhe auf der Starthöhe des SubLevels.", MessageType.None);
                 DrawHeightOverrideField(index);
                 DrawBlockedLookFields(index);
                 return;
@@ -806,8 +806,8 @@ namespace MarbleOrchestra.Grid.Editor
             if (index >= level.Pipes.Count || level.Pipes[index] == null)
             {
                 EditorGUILayout.HelpBox(level.GameMode == GameMode.FifteenPuzzle
-                    ? "Freie Zelle (15-Puzzle) - Karten können hierher geschoben werden. Ein Pattern draufziehen, um sie zu belegen."
-                    : "Selected cell has no pipe - drag a pattern onto it first.", MessageType.None);
+                    ? "Freie Zelle (15-Puzzle) - Karten können hierher geschoben werden. Ein Muster draufziehen, um sie zu belegen."
+                    : "Die Zelle hat noch keine Karte – erst ein Muster draufziehen.", MessageType.None);
                 return;
             }
 
@@ -816,11 +816,11 @@ namespace MarbleOrchestra.Grid.Editor
             bool wasStart = pipe.Role == PipeRole.Start;
             bool wasGoal = pipe.Role == PipeRole.Goal;
 
-            bool nowLocked = GUILayout.Toggle(wasLocked, "Locked", EditorStyles.miniButton);
+            bool nowLocked = GUILayout.Toggle(wasLocked, new GUIContent("Gesperrt", "Der Spieler kann diese Karte nicht bewegen; sie bleibt immer auf ihrer Zelle."), EditorStyles.miniButton);
 
             EditorGUILayout.BeginHorizontal();
-            bool nowStart = GUILayout.Toggle(wasStart, "Start", EditorStyles.miniButton);
-            bool nowGoal = GUILayout.Toggle(wasGoal, "Goal", EditorStyles.miniButton);
+            bool nowStart = GUILayout.Toggle(wasStart, new GUIContent("Start", "Hier beginnt die Murmel. Die Karte darf nur eine Öffnung haben."), EditorStyles.miniButton);
+            bool nowGoal = GUILayout.Toggle(wasGoal, new GUIContent("Ziel", "Hier endet die Strecke. Die Karte darf nur eine Öffnung haben."), EditorStyles.miniButton);
             EditorGUILayout.EndHorizontal();
 
             // Only one of Start/Goal toggles can have actually changed
@@ -836,7 +836,7 @@ namespace MarbleOrchestra.Grid.Editor
             if (nowLocked != wasLocked || newRole != pipe.Role)
             {
                 PipeDefinition updated = GetOrCreateCustomPipe(pipe.Connections, pipe.BackgroundColor, newRole, nowLocked, pipe.CardImage);
-                Undo.RecordObject(level, "Set Pipe Attributes");
+                Undo.RecordObject(level, "Karteneigenschaften ändern");
                 level.SetPipeAt(index, updated);
                 EditorUtility.SetDirty(level);
                 Repaint();
@@ -862,27 +862,27 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawMultiEditPanel()
         {
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField($"Multi Edit ({selectedCellIndices.Count} Zellen)", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox("Wird auf alle ausgewählten Zellen mit Pipe angewendet (Bild zusätzlich auf blockierte Zellen). Blockfarben gehören zur Zelle und werden im Visuals-Reiter gepflegt.", MessageType.None);
+            EditorGUILayout.LabelField($"Mehrfachauswahl ({selectedCellIndices.Count} Zellen)", EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox("Wird auf alle ausgewählten Zellen mit Karte angewendet (das Bild auch auf blockierte Zellen). Blockfarben gehören zur Zelle und werden im Optik-Reiter gepflegt.", MessageType.None);
 
             EditorGUILayout.BeginHorizontal();
-            multiEditSprite = (Sprite)EditorGUILayout.ObjectField("Image", multiEditSprite, typeof(Sprite), false);
-            if (GUILayout.Button("Apply", GUILayout.Width(50))) ApplyImageToSelection(multiEditSprite);
+            multiEditSprite = (Sprite)EditorGUILayout.ObjectField(new GUIContent("Bild", "Kartenbild für alle ausgewählten Zellen; wird mit „Übernehmen“ gesetzt. Leer = Bild entfernen."), multiEditSprite, typeof(Sprite), false);
+            if (GUILayout.Button("Übernehmen", GUILayout.Width(90))) ApplyImageToSelection(multiEditSprite);
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.Space();
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Lock All")) ApplyLockedToSelection(true);
-            if (GUILayout.Button("Unlock All")) ApplyLockedToSelection(false);
+            if (GUILayout.Button(new GUIContent("Alle sperren", "Sperrt alle ausgewählten Karten, der Spieler kann sie nicht mehr bewegen."))) ApplyLockedToSelection(true);
+            if (GUILayout.Button(new GUIContent("Alle entsperren", "Macht alle ausgewählten Karten wieder beweglich."))) ApplyLockedToSelection(false);
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Block All")) ApplyBlockedToSelection(true);
-            if (GUILayout.Button("Unblock All")) ApplyBlockedToSelection(false);
+            if (GUILayout.Button(new GUIContent("Alle blockieren", "Macht alle ausgewählten Zellen unbebaubar. Karten und Inhalte darauf werden entfernt."))) ApplyBlockedToSelection(true);
+            if (GUILayout.Button(new GUIContent("Alle freigeben", "Macht alle ausgewählten blockierten Zellen wieder bebaubar."))) ApplyBlockedToSelection(false);
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.Space();
-            if (GUILayout.Button("Clear Selection")) SelectSingleCell(null);
+            if (GUILayout.Button("Auswahl aufheben")) SelectSingleCell(null);
         }
 
         /// Blocks/unblocks every selected cell. Blocking wipes a cell's
@@ -901,13 +901,13 @@ namespace MarbleOrchestra.Grid.Editor
                     bool hasContent = index < level.Contents.Count && level.Contents[index] != null;
                     if (hasPipe || hasContent) filled++;
                 }
-                if (filled > 0 && !EditorUtility.DisplayDialog("Block Selected Cells",
+                if (filled > 0 && !EditorUtility.DisplayDialog("Ausgewählte Zellen blockieren",
                         $"{filled} der ausgewählten Zellen haben eine Pipe oder Content, der beim Blockieren entfernt wird. Trotzdem blockieren?",
                         "Blockieren", "Abbrechen"))
                     return;
             }
 
-            Undo.RecordObject(level, blocked ? "Block Cells (Multi)" : "Unblock Cells (Multi)");
+            Undo.RecordObject(level, blocked ? "Zellen blockieren (mehrere)" : "Zellen freigeben (mehrere)");
             bool changed = false;
             foreach (int index in selectedCellIndices)
             {
@@ -926,7 +926,7 @@ namespace MarbleOrchestra.Grid.Editor
         /// DrawCardLookFields/DrawBlockedLookFields), whichever applies.
         private void ApplyImageToSelection(Sprite sprite)
         {
-            Undo.RecordObject(level, "Set Image (Multi)");
+            Undo.RecordObject(level, "Bild setzen (mehrere)");
             bool changed = false;
             foreach (int index in selectedCellIndices)
             {
@@ -957,7 +957,7 @@ namespace MarbleOrchestra.Grid.Editor
         {
             if (selectedCellIndices.Count == 0) return;
 
-            Undo.RecordObject(level, "Set Block Color (Multi)");
+            Undo.RecordObject(level, "Blockfarbe setzen (mehrere)");
             foreach (int index in selectedCellIndices)
             {
                 level.SetBlockColorOverrideAt(index, color);
@@ -977,7 +977,7 @@ namespace MarbleOrchestra.Grid.Editor
         /// Sets Locked on every selected cell that has a placed pipe.
         private void ApplyLockedToSelection(bool locked)
         {
-            Undo.RecordObject(level, "Set Locked (Multi)");
+            Undo.RecordObject(level, "Sperre setzen (mehrere)");
             bool changed = false;
             foreach (int index in selectedCellIndices)
             {
@@ -1020,14 +1020,14 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawCardLookFields(int index, PipeDefinition pipe)
         {
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Card Look", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Kartenbild", EditorStyles.boldLabel);
 
-            Sprite newImage = (Sprite)EditorGUILayout.ObjectField("Image", pipe.CardImage, typeof(Sprite), false);
+            Sprite newImage = (Sprite)EditorGUILayout.ObjectField(new GUIContent("Bild", "Bild auf der Karte in der 2D-Planungsansicht. Es wandert mit der Karte, wenn sie getauscht wird."), pipe.CardImage, typeof(Sprite), false);
 
             if (newImage == pipe.CardImage) return;
 
             PipeDefinition updated = GetOrCreateCustomPipe(pipe.Connections, pipe.BackgroundColor, pipe.Role, pipe.Locked, newImage);
-            Undo.RecordObject(level, "Set Card Look");
+            Undo.RecordObject(level, "Kartenbild ändern");
             level.SetPipeAt(index, updated);
             EditorUtility.SetDirty(level);
             Repaint();
@@ -1038,16 +1038,16 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawBlockedLookFields(int index)
         {
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Card Look", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Kartenbild", EditorStyles.boldLabel);
 
             CardLook look = level.GetBlockedLookAt(index);
             Sprite image = look != null ? look.Image : null;
 
-            Sprite newImage = (Sprite)EditorGUILayout.ObjectField("Image", image, typeof(Sprite), false);
+            Sprite newImage = (Sprite)EditorGUILayout.ObjectField(new GUIContent("Bild", "Bild auf der blockierten Zelle in der 2D-Planungsansicht."), image, typeof(Sprite), false);
 
             if (newImage == image) return;
 
-            Undo.RecordObject(level, "Set Blocked Card Look");
+            Undo.RecordObject(level, "Bild der blockierten Zelle ändern");
             level.SetBlockedLookAt(index, newImage);
             EditorUtility.SetDirty(level);
             Repaint();
@@ -1062,23 +1062,23 @@ namespace MarbleOrchestra.Grid.Editor
             float? current = level.GetHeightOverrideAt(index);
             bool hadOverride = current.HasValue;
 
-            bool wantsOverride = EditorGUILayout.Toggle("Custom Height", hadOverride);
+            bool wantsOverride = EditorGUILayout.Toggle(new GUIContent("Eigene Höhe", "An: Diese Zelle bekommt ihre eigene Höhe statt der Starthöhe ihres SubLevels (Y0). Bei einer Start-Karte beginnt die Strecke dort."), hadOverride);
 
             if (!wantsOverride)
             {
                 if (hadOverride)
                 {
-                    Undo.RecordObject(level, "Clear Cell Height");
+                    Undo.RecordObject(level, "Eigene Höhe entfernen");
                     level.SetHeightOverrideAt(index, null);
                     EditorUtility.SetDirty(level);
                 }
                 return;
             }
 
-            float newValue = EditorGUILayout.FloatField("Height", current ?? 0f);
+            float newValue = EditorGUILayout.FloatField(new GUIContent("Höhe", "Höhe der Rillensohle an dieser Zelle in Welteinheiten. Größer = höher."), current ?? 0f);
             if (!hadOverride || !Mathf.Approximately(newValue, current.Value))
             {
-                Undo.RecordObject(level, "Set Cell Height");
+                Undo.RecordObject(level, "Eigene Höhe setzen");
                 level.SetHeightOverrideAt(index, newValue);
                 EditorUtility.SetDirty(level);
             }
@@ -1096,29 +1096,29 @@ namespace MarbleOrchestra.Grid.Editor
             Color? current = level.GetBlockColorOverrideAt(index);
             bool hadOverride = current.HasValue;
 
-            bool wantsOverride = EditorGUILayout.Toggle("Custom Block Color", hadOverride);
+            bool wantsOverride = EditorGUILayout.Toggle(new GUIContent("Eigene Blockfarbe", "An: Der 3D-Block dieser Zelle bekommt die Farbe unten, egal welche Karte dort liegt. Aus: Die Farbe kommt aus Instrument, SubLevel oder globaler Terrain-Farbe (siehe Quelle)."), hadOverride);
 
             if (!wantsOverride)
             {
                 if (hadOverride)
                 {
-                    Undo.RecordObject(level, "Clear Block Color");
+                    Undo.RecordObject(level, "Blockfarbe entfernen");
                     level.SetBlockColorOverrideAt(index, null);
                     EditorUtility.SetDirty(level);
                 }
 
                 using (new EditorGUI.DisabledScope(true))
                 {
-                    EditorGUILayout.ColorField(new GUIContent("Block Color", BlockColorSourceLabel(index)), ResolveEditorBlockColor(index));
+                    EditorGUILayout.ColorField(new GUIContent("Blockfarbe", BlockColorSourceLabel(index)), ResolveEditorBlockColor(index));
                 }
                 EditorGUILayout.LabelField(BlockColorSourceLabel(index), EditorStyles.miniLabel);
                 return;
             }
 
-            Color newValue = EditorGUILayout.ColorField("Block Color", current ?? ResolveEditorBlockColor(index));
+            Color newValue = EditorGUILayout.ColorField(new GUIContent("Blockfarbe", "Farbe des 3D-Blocks dieser Zelle."), current ?? ResolveEditorBlockColor(index));
             if (!hadOverride || newValue != current.Value)
             {
-                Undo.RecordObject(level, "Set Block Color");
+                Undo.RecordObject(level, "Blockfarbe setzen");
                 level.SetBlockColorOverrideAt(index, newValue);
                 EditorUtility.SetDirty(level);
             }
@@ -1135,7 +1135,7 @@ namespace MarbleOrchestra.Grid.Editor
         /// layers.
         private void DrawVisualsPalette()
         {
-            EditorGUILayout.LabelField("Visuals", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Optik", EditorStyles.boldLabel);
             DrawSurfaceStyleField();
             DrawInstrumentAnimationToggle();
             using (new EditorGUI.DisabledScope(level.SurfaceStyle == SurfaceStyle.SeamlessTerrain))
@@ -1156,11 +1156,11 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawInstrumentAnimationToggle()
         {
             bool enabled = EditorGUILayout.ToggleLeft(
-                new GUIContent("Instrument-Animation", "Flash, Scale-Up und Hit-Clip des 3D-Instrumentenelements (Xylophon-Leiste, Drums, externe Modelle) beim Treffer. Aus = Visuals kommen nur noch aus den Effekten dieses Reiters."),
+                new GUIContent("Instrument-Animation", "Aufleuchten, Vergrößern und Treffer-Clip des 3D-Instruments (Xylophon-Leiste, Drums, externe Modelle), wenn die Murmel es trifft. Aus = sichtbare Reaktionen kommen nur noch aus den Effekten dieses Reiters."),
                 level.InstrumentHitAnimation);
             if (enabled == level.InstrumentHitAnimation) return;
 
-            Undo.RecordObject(level, "Toggle Instrument Hit Animation");
+            Undo.RecordObject(level, "Instrument-Animation umschalten");
             level.SetInstrumentHitAnimation(enabled);
             EditorUtility.SetDirty(level);
         }
@@ -1169,11 +1169,11 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawSurfaceStyleField()
         {
             SurfaceStyle style = (SurfaceStyle)EditorGUILayout.EnumPopup(
-                new GUIContent("3D Surface", "Blocks: every cell is its own block with edges (classic look). Seamless Terrain: the rail blocks are embedded in one continuous terrain without edges or steps; on a terrain puzzle it follows the terrain blocks' heightmaps."),
+                new GUIContent("3D-Oberfläche", "Blocks: Jede Zelle ist ein eigener Block mit Kanten (klassischer Look). Seamless Terrain: Die Schienen liegen in einer durchgehenden Landschaft ohne Kanten und Stufen – sie kommt aus dem Terrain-Reiter bzw. den Terrain-Blöcken des Puzzles."),
                 level.SurfaceStyle);
             if (style == level.SurfaceStyle) return;
 
-            Undo.RecordObject(level, "Set 3D Surface");
+            Undo.RecordObject(level, "3D-Oberfläche ändern");
             level.SetSurfaceStyle(style);
             EditorUtility.SetDirty(level);
         }
@@ -1186,7 +1186,7 @@ namespace MarbleOrchestra.Grid.Editor
                 level.BlockEdgeRadius, 0f, 0.3f);
             if (Mathf.Approximately(radius, level.BlockEdgeRadius)) return;
 
-            Undo.RecordObject(level, "Set Block Edge Radius");
+            Undo.RecordObject(level, "Kantenradius ändern");
             level.SetBlockEdgeRadius(radius);
             EditorUtility.SetDirty(level);
         }
@@ -1198,14 +1198,14 @@ namespace MarbleOrchestra.Grid.Editor
         /// LevelData.ResolveCellBlockColor).
         private void DrawBaseColorPanel()
         {
-            EditorGUILayout.LabelField(new GUIContent("Default-Farbe & Material Trackblocks", "Default-Farbe: Farbe aller Zellen des Bereichs (2D-Planung und 3D). Instrumentenzellen (Content + Color Flash) bekommen ihre Flash-Farbe, eine eigene Block Color einer Zelle hat immer Vorrang.\nMaterial: Material des Blockkörpers; die aufgelöste Zellfarbe tönt es ein.\nRille: eigenes Material für die Rille, leer = globale Rillenfarbe."), EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(new GUIContent("Standardfarbe & Material der Trackblöcke", "Standardfarbe: Farbe aller Zellen des Bereichs (2D-Planung und 3D). Instrumentenzellen (Inhalt + Farbblitz) bekommen ihre Blitzfarbe, eine eigene Blockfarbe einer Zelle hat immer Vorrang.\nMaterial: Material des Blockkörpers; die aufgelöste Zellfarbe tönt es ein.\nRille: eigenes Material für die Rille, leer = globale Rillenfarbe."), EditorStyles.boldLabel);
 
             for (int i = 0; i < level.SubLevels.Count; i++)
             {
                 DrawBaseColorRow(level.SubLevels[i].Name, level.SubLevels[i].BlockColors, SubLevelColor(i));
             }
 
-            DrawBaseColorRow(level.SubLevels.Count == 0 ? "Ganzes Grid" : "Ohne SubLevel", level.DefaultBlockColors, new Color(0.6f, 0.6f, 0.6f));
+            DrawBaseColorRow(level.SubLevels.Count == 0 ? "Ganzes Raster" : "Ohne SubLevel", level.DefaultBlockColors, new Color(0.6f, 0.6f, 0.6f));
         }
 
         private void DrawBaseColorRow(string label, BlockColorSettings settings, Color swatchColor)
@@ -1231,14 +1231,14 @@ namespace MarbleOrchestra.Grid.Editor
 
             if (material != settings.Material || grooveMaterial != settings.GrooveMaterial)
             {
-                Undo.RecordObject(level, "Set Block Material");
+                Undo.RecordObject(level, "Blockmaterial ändern");
                 settings.SetMaterials(material, grooveMaterial);
                 EditorUtility.SetDirty(level);
             }
 
             if (use == settings.UseBaseColor && color == settings.BaseColor) return;
 
-            Undo.RecordObject(level, "Set Block Base Color");
+            Undo.RecordObject(level, "Standardfarbe ändern");
             settings.Set(use, color);
             EditorUtility.SetDirty(level);
         }
@@ -1282,33 +1282,33 @@ namespace MarbleOrchestra.Grid.Editor
             CellVisualEffect e = source != null ? source.Clone() : new CellVisualEffect();
 
             ColorFlashEffect colorFlash = e.ColorFlash;
-            colorFlash.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Color Flash", "Blöcke springen auf die Flash-Farbe und blenden zurück zur Basisfarbe. Die Farbe wird bei Instrumentenzellen auch zur Blockfarbe."), colorFlash.Enabled, EditorStyles.boldLabel);
+            colorFlash.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Farbblitz", "Blöcke springen auf die Blitzfarbe und blenden zurück zur Basisfarbe. Die Farbe wird bei Instrumentenzellen auch zur Blockfarbe."), colorFlash.Enabled, EditorStyles.boldLabel);
             if (colorFlash.Enabled)
             {
                 EditorGUI.indentLevel++;
                 colorFlash.Scope = (ColorFlashScope)EditorGUILayout.EnumPopup(new GUIContent("Bereich", "SubLevel: alle Blöcke des SubLevels. Block: nur der Block der Zelle."), colorFlash.Scope);
-                colorFlash.Color = EditorGUILayout.ColorField("Flash Color", colorFlash.Color);
+                colorFlash.Color = EditorGUILayout.ColorField(new GUIContent("Blitzfarbe", "Farbe, auf die die Blöcke springen. Bei Instrumentenzellen auch die Grundfarbe des Blocks."), colorFlash.Color);
                 colorFlash.Duration = EditorGUILayout.FloatField(new GUIContent("Dauer (s)", "Sekunden vom Aufblitzen zurück zur Basisfarbe."), colorFlash.Duration);
                 EditorGUI.indentLevel--;
             }
 
             GlowFlashEffect flash = e.Flash;
-            flash.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Flash", "Der ausgelöste Block leuchtet kurz grell (fast weiß) auf."), flash.Enabled, EditorStyles.boldLabel);
+            flash.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Aufleuchten", "Der ausgelöste Block leuchtet kurz grell (fast weiß) auf."), flash.Enabled, EditorStyles.boldLabel);
             if (flash.Enabled)
             {
                 EditorGUI.indentLevel++;
-                flash.Color = EditorGUILayout.ColorField("Farbe", flash.Color);
+                flash.Color = EditorGUILayout.ColorField(new GUIContent("Farbe", "Farbe des Leuchtens."), flash.Color);
                 flash.Intensity = EditorGUILayout.Slider(new GUIContent("Intensität", "HDR-Stärke - ab ca. 1 greift Bloom."), flash.Intensity, 0f, 10f);
                 flash.Duration = EditorGUILayout.FloatField(new GUIContent("Dauer (s)", "Sekunden, bis der Flash abgeklungen ist."), flash.Duration);
                 EditorGUI.indentLevel--;
             }
 
             GlowWaveEffect wave = e.Wave;
-            wave.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Wave", "Leuchten + Skalierungspuls laufen vom ausgelösten Block aus durch das SubLevel."), wave.Enabled, EditorStyles.boldLabel);
+            wave.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Welle", "Leuchten + Skalierungspuls laufen vom ausgelösten Block aus durch das SubLevel."), wave.Enabled, EditorStyles.boldLabel);
             if (wave.Enabled)
             {
                 EditorGUI.indentLevel++;
-                wave.Color = EditorGUILayout.ColorField("Farbe", wave.Color);
+                wave.Color = EditorGUILayout.ColorField(new GUIContent("Farbe", "Farbe des Leuchtens."), wave.Color);
                 wave.Intensity = EditorGUILayout.Slider(new GUIContent("Intensität", "HDR-Stärke - ab ca. 1 greift Bloom."), wave.Intensity, 0f, 10f);
                 wave.PropagationSpeed = EditorGUILayout.Slider(new GUIContent("Ausbreitung (Zellen/s)", "Wie schnell die Welle durch das SubLevel läuft."), wave.PropagationSpeed, 0.1f, 60f);
                 wave.PulseStrength = EditorGUILayout.Slider(new GUIContent("Puls-Stärke", "Zusätzliche Skalierung jedes Blocks, wenn die Welle ihn erreicht (0,04 = 1,0 → 1,04 → 1,0)."), wave.PulseStrength, 0f, 0.25f);
@@ -1317,14 +1317,14 @@ namespace MarbleOrchestra.Grid.Editor
             }
 
             ResonanceEffect resonance = e.Resonance;
-            resonance.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Resonance", "Das ganze SubLevel leuchtet gemeinsam stark auf und blendet dann aus."), resonance.Enabled, EditorStyles.boldLabel);
+            resonance.Enabled = EditorGUILayout.ToggleLeft(new GUIContent("Resonanz", "Das ganze SubLevel leuchtet gemeinsam stark auf und blendet dann aus."), resonance.Enabled, EditorStyles.boldLabel);
             if (resonance.Enabled)
             {
                 EditorGUI.indentLevel++;
-                resonance.Color = EditorGUILayout.ColorField("Farbe", resonance.Color);
+                resonance.Color = EditorGUILayout.ColorField(new GUIContent("Farbe", "Farbe des Leuchtens."), resonance.Color);
                 resonance.Intensity = EditorGUILayout.Slider(new GUIContent("Intensität", "HDR-Stärke - ab ca. 1 greift Bloom."), resonance.Intensity, 0f, 10f);
                 resonance.FadeDuration = EditorGUILayout.FloatField(new GUIContent("Ausblenden (s)", "Sekunden, in denen das SubLevel zurück zum Grundlook verblasst."), resonance.FadeDuration);
-                resonance.AfterWave = EditorGUILayout.Toggle(new GUIContent("Nach der Wave", "Startet erst, wenn die Wave dieser Zelle das SubLevel durchlaufen hat (nur wenn Wave angehakt ist)."), resonance.AfterWave);
+                resonance.AfterWave = EditorGUILayout.Toggle(new GUIContent("Nach der Welle", "Startet erst, wenn die Welle dieser Zelle das SubLevel durchlaufen hat (nur wenn „Welle“ angehakt ist)."), resonance.AfterWave);
                 resonance.Delay = EditorGUILayout.FloatField(new GUIContent("Verzögerung (s)", "Zusätzliche Wartezeit vor dem Aufleuchten."), resonance.Delay);
                 EditorGUI.indentLevel--;
             }
@@ -1351,10 +1351,10 @@ namespace MarbleOrchestra.Grid.Editor
                     Repaint();
                     break;
                 case VisualTool.Paint:
-                    if (!level.IsBlockedAt(index)) SetVisualEffect(index, BuildBrushEffect(), "Paint Visual Effect");
+                    if (!level.IsBlockedAt(index)) SetVisualEffect(index, BuildBrushEffect(), "Effekt malen");
                     break;
                 case VisualTool.Erase:
-                    SetVisualEffect(index, null, "Clear Visual Effect");
+                    SetVisualEffect(index, null, "Effekt entfernen");
                     break;
             }
         }
@@ -1377,11 +1377,11 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawVisualCellPanel()
         {
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Selected Cell", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Ausgewählte Zelle", EditorStyles.boldLabel);
 
             if (!selectedCellIndex.HasValue)
             {
-                EditorGUILayout.HelpBox("Click a cell to select it.", MessageType.None);
+                EditorGUILayout.HelpBox("Eine Zelle anklicken, um sie auszuwählen.", MessageType.None);
                 return;
             }
 
@@ -1403,9 +1403,9 @@ namespace MarbleOrchestra.Grid.Editor
 
             CellVisualEffect current = level.GetVisualEffectAt(index);
             CellVisualEffect edited = DrawEffectFields(current);
-            if (edited != current) SetVisualEffect(index, edited.IsSet ? edited : null, "Set Visual Effect");
+            if (edited != current) SetVisualEffect(index, edited.IsSet ? edited : null, "Effekt setzen");
 
-            if (current != null && GUILayout.Button(new GUIContent("Als Pinsel übernehmen", "Kopiert die Effekte dieser Zelle in den Pinsel (Paint / Multi Edit).")))
+            if (current != null && GUILayout.Button(new GUIContent("Als Pinsel übernehmen", "Kopiert die Effekte dieser Zelle in den Pinsel (für „Effekt malen“ und die Mehrfachauswahl).")))
             {
                 brushEffect = current.Clone();
             }
@@ -1414,14 +1414,14 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawVisualMultiEditPanel()
         {
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField($"Multi Edit ({selectedCellIndices.Count} Zellen)", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField($"Mehrfachauswahl ({selectedCellIndices.Count} Zellen)", EditorStyles.boldLabel);
 
-            EditorGUILayout.HelpBox("Block Color gilt für die Zelle selbst - egal ob dort eine Karte liegt.", MessageType.None);
+            EditorGUILayout.HelpBox("Die Blockfarbe gehört zur Zelle selbst – egal ob dort eine Karte liegt.", MessageType.None);
             EditorGUILayout.BeginHorizontal();
-            multiEditBlockColor = EditorGUILayout.ColorField("Block Color", multiEditBlockColor);
-            if (GUILayout.Button("Apply", GUILayout.Width(50))) ApplyBlockColorToSelection(multiEditBlockColor);
+            multiEditBlockColor = EditorGUILayout.ColorField(new GUIContent("Blockfarbe", "Farbe für die 3D-Blöcke aller ausgewählten Zellen; wird mit „Übernehmen“ gesetzt."), multiEditBlockColor);
+            if (GUILayout.Button("Übernehmen", GUILayout.Width(90))) ApplyBlockColorToSelection(multiEditBlockColor);
             EditorGUILayout.EndHorizontal();
-            if (GUILayout.Button("Clear Block Color")) ApplyBlockColorToSelection(null);
+            if (GUILayout.Button(new GUIContent("Blockfarbe entfernen", "Entfernt die eigene Blockfarbe der ausgewählten Zellen; die Farbe kommt dann wieder aus Instrument, SubLevel oder Terrain."))) ApplyBlockColorToSelection(null);
 
             EditorGUILayout.Space();
             DrawEffectBrushFields();
@@ -1431,12 +1431,12 @@ namespace MarbleOrchestra.Grid.Editor
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.Space();
-            if (GUILayout.Button("Clear Selection")) SelectSingleCell(null);
+            if (GUILayout.Button("Auswahl aufheben")) SelectSingleCell(null);
         }
 
         private void ApplyVisualEffectToSelection(CellVisualEffect effect)
         {
-            Undo.RecordObject(level, effect != null ? "Set Visual Effect (Multi)" : "Clear Visual Effect (Multi)");
+            Undo.RecordObject(level, effect != null ? "Effekt setzen (mehrere)" : "Effekt entfernen (mehrere)");
             bool changed = false;
             foreach (int index in selectedCellIndices)
             {
@@ -1476,8 +1476,8 @@ namespace MarbleOrchestra.Grid.Editor
         private string BlockColorSourceLabel(int index)
         {
             if (level.GetBlockColorOverrideAt(index).HasValue) return "Quelle: eigene Zellfarbe";
-            if (level.GetInstrumentColorAt(index).HasValue) return "Quelle: Instrumentfarbe (Color Flash)";
-            if (level.ResolveBlockBaseColor(SubLevelIndexAt(index)).HasValue) return "Quelle: Default-Farbe des SubLevels";
+            if (level.GetInstrumentColorAt(index).HasValue) return "Quelle: Instrumentfarbe (Farbblitz)";
+            if (level.ResolveBlockBaseColor(SubLevelIndexAt(index)).HasValue) return "Quelle: Standardfarbe des SubLevels";
             return "Quelle: globale Terrain-Farbe";
         }
 
@@ -1531,13 +1531,13 @@ namespace MarbleOrchestra.Grid.Editor
         {
             EditorGUILayout.Space();
             EditorGUILayout.BeginVertical(useCustomContent ? EditorStyles.helpBox : GUIStyle.none);
-            EditorGUILayout.LabelField("Custom Sound Trigger", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(new GUIContent("Eigener Sound-Trigger", "Baut aus Clip, Pad-Form und Icon einen neuen Sound-Trigger. Mit „Eigenen verwenden“ wird er zum Pinsel; beim Malen wird das Asset automatisch angelegt."), EditorStyles.boldLabel);
 
-            customClip = (AudioClip)EditorGUILayout.ObjectField("Clip", customClip, typeof(AudioClip), false);
-            customInstrument = (InstrumentType)EditorGUILayout.EnumPopup(new GUIContent("Instrument (Pad)", "Form des Pads, auf das die Murmel fällt. Visuelle Effekte werden im Visuals-Reiter gepflegt."), customInstrument);
+            customClip = (AudioClip)EditorGUILayout.ObjectField(new GUIContent("Clip", "Der Sound, der spielt, wenn die Murmel auf das Pad dieser Zelle fällt."), customClip, typeof(AudioClip), false);
+            customInstrument = (InstrumentType)EditorGUILayout.EnumPopup(new GUIContent("Instrument (Pad)", "Form des Pads, auf das die Murmel fällt. Sichtbare Effekte werden im Optik-Reiter gepflegt."), customInstrument);
             customIcon = (Sprite)EditorGUILayout.ObjectField(new GUIContent("Icon", "Bild des Instruments in der 2D-Zelle des Editors (z.B. Assets/Sprites/Instruments)."), customIcon, typeof(Sprite), false);
 
-            if (GUILayout.Button(useCustomContent ? "Custom (active)" : "Use Custom"))
+            if (GUILayout.Button(useCustomContent ? "Eigener (aktiv)" : "Eigenen verwenden"))
             {
                 useCustomContent = true;
                 selectedBrush = null;
@@ -1859,7 +1859,7 @@ namespace MarbleOrchestra.Grid.Editor
             Rect badge = new Rect(rect.xMax - 16, rect.y + 2, 14, 14);
             Color badgeColor = role == PipeRole.Start ? new Color(0.2f, 0.8f, 0.3f) : new Color(1f, 0.84f, 0.2f);
             EditorGUI.DrawRect(badge, badgeColor);
-            GUI.Label(badge, role == PipeRole.Start ? "S" : "G", GetRoleLabelStyle());
+            GUI.Label(badge, role == PipeRole.Start ? "S" : "Z", GetRoleLabelStyle());
         }
 
         private static void DrawConnectionArms(Rect rect, Direction connections, Color armColor)
@@ -1966,7 +1966,7 @@ namespace MarbleOrchestra.Grid.Editor
                 if (e.type == EventType.DragPerform)
                 {
                     DragAndDrop.AcceptDrag();
-                    Undo.RecordObject(level, "Block Cell");
+                    Undo.RecordObject(level, "Zelle blockieren");
                     level.SetBlockedAt(index, true);
                     EditorUtility.SetDirty(level);
                     selectedCellIndices.Remove(index);
@@ -2052,7 +2052,7 @@ namespace MarbleOrchestra.Grid.Editor
             PipeDefinition pipe = GetOrCreateCustomPipe(pattern, customBackgroundColor, PipeRole.Normal, false,
                 previous != null ? previous.CardImage : null);
 
-            Undo.RecordObject(level, "Place Pipe");
+            Undo.RecordObject(level, "Karte legen");
             level.SetPipeAt(index, pipe);
             EditorUtility.SetDirty(level);
             SelectSingleCell(index);
@@ -2063,7 +2063,7 @@ namespace MarbleOrchestra.Grid.Editor
         {
             if (level.IsBlockedAt(index)) return;
 
-            Undo.RecordObject(level, "Paint Cell");
+            Undo.RecordObject(level, "Zelle bemalen");
             CellContentDefinition content = useCustomContent
                 ? GetOrCreateCustomContent(customClip, customInstrument, customIcon)
                 : selectedBrush as CellContentDefinition;
@@ -2227,7 +2227,7 @@ namespace MarbleOrchestra.Grid.Editor
                 (freeSlots[i], freeSlots[j]) = (freeSlots[j], freeSlots[i]);
             }
 
-            Undo.RecordObject(level, "Randomize Pipes");
+            Undo.RecordObject(level, "Karten mischen");
             for (int i = 0; i < freeSlots.Count; i++)
             {
                 PipeDefinition pipe = i < pipesToShuffle.Count ? pipesToShuffle[i] : null;
@@ -2322,7 +2322,7 @@ namespace MarbleOrchestra.Grid.Editor
 
             if (!moved) return;
 
-            Undo.RecordObject(level, "Randomize Pipes (Slides)");
+            Undo.RecordObject(level, "Karten mischen (Schieben)");
             for (int i = 0; i < cells.Length; i++) level.SetPipeAt(i, cells[i]);
             if (moveTerrain) level.TerrainPuzzle.SetPlacement(terrainIds);
             EditorUtility.SetDirty(level);
@@ -2341,11 +2341,11 @@ namespace MarbleOrchestra.Grid.Editor
                 // Right-click in the Visuals layer only ever removes the
                 // cell's effect - never (un)blocks it, which would wipe
                 // pipes/content from a tab that doesn't show them.
-                SetVisualEffect(index, null, "Clear Visual Effect");
+                SetVisualEffect(index, null, "Effekt entfernen");
                 return;
             }
 
-            Undo.RecordObject(level, "Clear Cell");
+            Undo.RecordObject(level, "Zelle leeren");
             bool hasPipe = index < level.Pipes.Count && level.Pipes[index] != null;
             bool hasContent = index < level.Contents.Count && level.Contents[index] != null;
             if (level.IsBlockedAt(index))
@@ -2384,7 +2384,7 @@ namespace MarbleOrchestra.Grid.Editor
 
             bool moveTerrain = TerrainPuzzleLevelBridge.IsUsable(level) && !level.IsBlockedAt(indexA) && !level.IsBlockedAt(indexB);
 
-            Undo.RecordObject(level, "Swap Pipes");
+            Undo.RecordObject(level, "Karten tauschen");
             level.SetPipeAt(indexA, pipeB);
             level.SetPipeAt(indexB, pipeA);
             if (moveTerrain) level.TerrainPuzzle.SwapPlacement(indexA, indexB); // the terrain blocks move with their cards

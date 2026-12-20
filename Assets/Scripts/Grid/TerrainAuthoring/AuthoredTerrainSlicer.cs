@@ -7,7 +7,7 @@ namespace MarbleOrchestra.Grid
     /// Phase 5 of the terrain-first workflow (ticket 0085): cuts the
     /// authored terrain (TerrainAuthoringData) into the terrain puzzle's
     /// blocks - one TerrainBlockData per cell, through the same
-    /// TerrainBlockGenerator.Slice the old TerrainGenerator pipeline uses,
+    /// TerrainBlockGenerator.Slice the old random generator used,
     /// so everything downstream (placement, swapping, stars, compatibility,
     /// card markers) works unchanged.
     ///

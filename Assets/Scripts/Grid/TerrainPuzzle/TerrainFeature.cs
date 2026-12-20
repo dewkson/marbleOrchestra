@@ -4,7 +4,7 @@ namespace MarbleOrchestra.Grid
 {
     /// <summary>
     /// What the terrain is at one heightmap sample of the terrain puzzle
-    /// (see TerrainGenerator). Stored per sample, so a feature crossing a
+    /// (see AuthoredTerrainSlicer). Stored per sample, so a feature crossing a
     /// block boundary (a river, a ridge) can be checked sample by sample
     /// along the edge (see TerrainEdgeProfile) - that's what the visual
     /// half of compatibility ("does the river continue?") is built on.

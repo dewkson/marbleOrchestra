@@ -4,7 +4,7 @@ namespace MarbleOrchestra.Grid
 {
     /// <summary>
     /// Seeded value noise from an integer hash - never UnityEngine.Random or
-    /// Mathf.PerlinNoise - so terrain generation (TerrainGenerator,
+    /// Mathf.PerlinNoise - so terrain generation (BaseTerrainGenerator,
     /// BaseTerrainGenerator) is reproducible everywhere, tests included.
     /// </summary>
     public static class DeterministicNoise

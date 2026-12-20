@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 
 namespace MarbleOrchestra.Grid
@@ -78,43 +77,6 @@ namespace MarbleOrchestra.Grid
                 pipes[index] = pipe != null ? new TerrainCellPipe(pipe, true, pipe.Connections, pipe.Role, pipe.Locked) : TerrainCellPipe.None;
             }
             return pipes;
-        }
-
-        /// Runs the whole pipeline on the level's CURRENT layout, which must
-        /// be the solved, original one: generate the landscape, cut it into
-        /// blocks and store them with the current layout as the reference
-        /// solution. Nothing is stored if generation fails. `report` lists
-        /// errors, warnings and a short summary.
-        public static bool Generate(LevelData level, out string report)
-        {
-            TerrainPuzzleData puzzle = level.TerrainPuzzle;
-            TerrainPuzzleContext context = BuildContext(level);
-            TerrainCellPipe[] pipes = ReadPipes(level);
-            TerrainGenerationResult generation = TerrainGenerator.Generate(context, pipes, puzzle.Settings);
-
-            StringBuilder text = new StringBuilder();
-            if (!generation.Success)
-            {
-                text.AppendLine(generation.Error);
-                foreach (string warning in generation.Warnings) text.AppendLine("• " + warning);
-                report = text.ToString().TrimEnd();
-                return false;
-            }
-
-            List<TerrainBlockData> blocks = TerrainBlockGenerator.Slice(context, pipes, generation, out int[] placement);
-            float minTrackHeight = Mathf.Min(puzzle.Settings.minTrackHeight, generation.LowestTrackLevel);
-            puzzle.Assign(level.Width, level.Height, blocks, placement, minTrackHeight);
-
-            int drops = 0, onPath = 0;
-            foreach (TerrainBlockData block in blocks)
-            {
-                if (block.OnOriginalPath) onPath++;
-                if (block.DropSteps > 0) drops++;
-            }
-            text.AppendLine($"{blocks.Count} terrain blocks generated from {generation.OriginalPaths.Count} track(s) - {onPath} on the track, {drops} of them with a drop.");
-            foreach (string warning in generation.Warnings) text.AppendLine("• " + warning);
-            report = text.ToString().TrimEnd();
-            return true;
         }
 
         /// Phase 5 of the terrain-first workflow (ticket 0085): cuts the

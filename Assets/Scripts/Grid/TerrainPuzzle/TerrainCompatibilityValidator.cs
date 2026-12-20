@@ -46,7 +46,7 @@ namespace MarbleOrchestra.Grid
         }
 
         public override string ToString() =>
-            $"{CellA}|{CellB}: height gap {MaxHeightGap:0.###}, {FeatureMismatches} feature mismatch(es)";
+            $"{CellA}|{CellB}: Höhensprung {MaxHeightGap:0.###}, {FeatureMismatches} unpassende Kantenpunkt(e)";
     }
 
     /// <summary>
@@ -216,18 +216,18 @@ namespace MarbleOrchestra.Grid
             }
 
             TerrainCellPipe[] pipes = PipesOf(data, context, placement);
-            foreach (Vector2Int start in TerrainGenerator.FindStarts(context, pipes))
+            foreach (Vector2Int start in TerrainPuzzlePaths.FindStarts(context, pipes))
             {
                 TerrainTrackEvaluation track = new TerrainTrackEvaluation
                 {
                     Start = start,
                     Area = context.GetOwnArea(start),
-                    Trace = TerrainGenerator.TracePath(context, pipes, start)
+                    Trace = TerrainPuzzlePaths.TracePath(context, pipes, start)
                 };
 
                 if (!track.GoalReached)
                 {
-                    track.Problem = "Start is not connected to any goal.";
+                    track.Problem = "Der Start ist mit keinem Ziel verbunden.";
                     track.ProblemCell = start;
                 }
                 else
@@ -261,7 +261,7 @@ namespace MarbleOrchestra.Grid
                 Direction entrySide = i > 0 ? GridPathTracer.DirectionBetween(path[i - 1], cell).Opposite() : Direction.None;
                 Direction exitSide = i < path.Count - 1 ? GridPathTracer.DirectionBetween(cell, path[i + 1]) : Direction.None;
 
-                float entryLevel = previousExit - TerrainGenerator.FallAt(context, cell, i, path.Count);
+                float entryLevel = previousExit - TerrainPuzzlePaths.FallAt(context, cell, i, path.Count);
                 float entryRelative = entrySide != Direction.None ? block.TrackSideHeight(entrySide) : 0f;
                 float reference = entryLevel - entryRelative;
                 placedReference[index] = reference;
@@ -269,7 +269,7 @@ namespace MarbleOrchestra.Grid
                 if (entryLevel < floor && valid)
                 {
                     valid = false;
-                    track.Problem = $"Groove on {cell} would lie below the ground ({entryLevel:0.###}).";
+                    track.Problem = $"Die Rille auf {cell} läge unter dem Boden ({entryLevel:0.###}).";
                     track.ProblemCell = cell;
                 }
 
@@ -278,7 +278,7 @@ namespace MarbleOrchestra.Grid
                 if (entrySide != Direction.None && !IsTraversable(block, entrySide, exitSide, out float delta) && valid)
                 {
                     valid = false;
-                    track.Problem = $"Block {block.BlockId} on {cell} would be rolled uphill (+{delta:0.###}).";
+                    track.Problem = $"Block {block.BlockId} auf {cell} müsste bergauf rollen (+{delta:0.###}).";
                     track.ProblemCell = cell;
                 }
 
@@ -292,7 +292,7 @@ namespace MarbleOrchestra.Grid
                 if (previousExit < floor && valid)
                 {
                     valid = false;
-                    track.Problem = $"Groove on {cell} would lie below the ground ({previousExit:0.###}).";
+                    track.Problem = $"Die Rille auf {cell} läge unter dem Boden ({previousExit:0.###}).";
                     track.ProblemCell = cell;
                 }
             }

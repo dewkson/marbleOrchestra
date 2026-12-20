@@ -11,7 +11,7 @@ namespace MarbleOrchestra.Grid.Editor
             DrawDefaultInspector();
 
             EditorGUILayout.Space();
-            if (GUILayout.Button("Open in Level Grid Editor"))
+            if (GUILayout.Button("Im Level Grid Editor öffnen"))
             {
                 LevelGridEditorWindow.OpenFor((LevelData)target);
             }

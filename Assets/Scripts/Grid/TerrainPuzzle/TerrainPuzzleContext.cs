@@ -5,7 +5,7 @@ namespace MarbleOrchestra.Grid
 {
     /// <summary>
     /// One cell's pipe card as the terrain puzzle sees it - a plain copy of
-    /// the PipeDefinition fields that matter (see TerrainGenerator).
+    /// the PipeDefinition fields that matter (see AuthoredTerrainSlicer).
     /// </summary>
     public readonly struct TerrainCellPipe
     {

@@ -136,7 +136,7 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private SurfaceStyle surfaceStyle = SurfaceStyle.Blocks;
         [Tooltip("SubLevels (see 0046) carve this grid into named, ordered puzzle areas the player progresses through one at a time. Empty = the whole grid is a single implicit SubLevel.")]
         [SerializeField] private List<SubLevelDefinition> subLevels = new List<SubLevelDefinition>();
-        [Tooltip("Terrain puzzle (see TerrainGenerator): landscape generated from the original solution, cut into terrain blocks. Edited in the Level Grid Editor, Terrain Puzzle section.")]
+        [Tooltip("Terrain-Puzzle: das modellierte Terrain, in einen Block pro Feld geschnitten; die Blöcke wandern mit ihren Karten. Wird im Level Grid Editor, Reiter Terrain, bearbeitet.")]
         [SerializeField] private TerrainPuzzleData terrainPuzzle = new TerrainPuzzleData();
         [Tooltip("Authored landscape of this level (see TerrainAuthoringData, ticket 0085): generated from the track, then sculpted by hand. A separate asset; edited in the Level Grid Editor's Terrain tab. Used by Seamless Terrain.")]
         [SerializeField] private TerrainAuthoringData terrainAuthoring;
