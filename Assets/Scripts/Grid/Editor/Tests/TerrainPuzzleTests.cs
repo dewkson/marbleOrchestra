@@ -56,13 +56,13 @@ namespace MarbleOrchestra.Grid.Editor.Tests
             return data;
         }
 
-        private static TerrainGenerationSettings AllDrops => new TerrainGenerationSettings { seed = 7, dropChance = 1f, maxDropSteps = 1 };
+        private static TerrainGenerationSettings Seeded => new TerrainGenerationSettings { seed = 7 };
 
         [Test]
         public void OriginalArrangement_IsFunctionalOriginalAndSeamless()
         {
             (TerrainPuzzleContext context, TerrainCellPipe[] pipes) = BuildLevel();
-            TerrainPuzzleData data = Generate(context, pipes, AllDrops);
+            TerrainPuzzleData data = Generate(context, pipes, Seeded);
 
             Assert.AreEqual(W * H, data.Blocks.Count, "Card Swap: one block per cell");
             TerrainArrangementEvaluation evaluation = TerrainCompatibilityValidator.Evaluate(data, context, data.GetOriginalPlacement());
@@ -82,13 +82,13 @@ namespace MarbleOrchestra.Grid.Editor.Tests
         public void Generation_IsDeterministic()
         {
             (TerrainPuzzleContext context, TerrainCellPipe[] pipes) = BuildLevel();
-            TerrainPuzzleData a = Generate(context, pipes, AllDrops);
-            TerrainPuzzleData b = Generate(context, pipes, AllDrops);
+            TerrainPuzzleData a = Generate(context, pipes, Seeded);
+            TerrainPuzzleData b = Generate(context, pipes, Seeded);
 
             for (int id = 0; id < a.Blocks.Count; id++)
             {
                 Assert.AreEqual(a.Blocks[id].ReferenceHeight, b.Blocks[id].ReferenceHeight);
-                Assert.AreEqual(a.Blocks[id].DropSteps, b.Blocks[id].DropSteps);
+                Assert.AreEqual(0, a.Blocks[id].DropSteps, "the terrain never invents slopes (0085)");
                 for (int j = 0; j < a.Blocks[id].Resolution; j++)
                     for (int i = 0; i < a.Blocks[id].Resolution; i++)
                     {
@@ -99,28 +99,10 @@ namespace MarbleOrchestra.Grid.Editor.Tests
         }
 
         [Test]
-        public void ReversedDropBlock_IsRejectedAsUphill()
-        {
-            (TerrainPuzzleContext context, TerrainCellPipe[] pipes) = BuildLevel();
-            TerrainPuzzleData data = Generate(context, pipes, AllDrops);
-
-            // Bottom row runs right, top row runs left: swapping two sloped
-            // straights makes the marble roll both of them uphill.
-            int[] placement = data.GetOriginalPlacement();
-            int bottom = 0 * W + 1, top = 2 * W + 1;
-            Assume.That(data.GetBlock(placement[bottom]).DropSteps > 0 && data.GetBlock(placement[top]).DropSteps > 0);
-            (placement[bottom], placement[top]) = (placement[top], placement[bottom]);
-
-            TerrainArrangementEvaluation evaluation = TerrainCompatibilityValidator.Evaluate(data, context, placement);
-            Assert.IsTrue(evaluation.Tracks[0].GoalReached, "pipes still connect");
-            Assert.IsFalse(evaluation.IsFunctional(All), "but the heights don't work");
-        }
-
-        [Test]
         public void AlternativeArrangements_AreFunctionalButNotPerfect()
         {
             (TerrainPuzzleContext context, TerrainCellPipe[] pipes) = BuildLevel();
-            TerrainPuzzleData data = Generate(context, pipes, new TerrainGenerationSettings { seed = 3, dropChance = 0.5f });
+            TerrainPuzzleData data = Generate(context, pipes, new TerrainGenerationSettings { seed = 3 });
 
             List<TerrainCompatibilityValidator.AlternativeArrangement> alternatives = TerrainCompatibilityValidator.FindAlternativeArrangements(data, context, All, 20);
             Assert.IsNotEmpty(alternatives);
@@ -137,7 +119,7 @@ namespace MarbleOrchestra.Grid.Editor.Tests
         public void FifteenPuzzle_FreeCellsGetNoBlock()
         {
             (TerrainPuzzleContext context, TerrainCellPipe[] pipes) = BuildLevel(fifteenPuzzle: true);
-            TerrainPuzzleData data = Generate(context, pipes, AllDrops);
+            TerrainPuzzleData data = Generate(context, pipes, Seeded);
 
             Assert.AreEqual(11, data.Blocks.Count, "10 cards + 1 blocked cell");
             Assert.IsTrue(TerrainCompatibilityValidator.Evaluate(data, context, data.GetOriginalPlacement()).IsPerfect(All));
@@ -148,7 +130,7 @@ namespace MarbleOrchestra.Grid.Editor.Tests
         {
             (TerrainPuzzleContext context, TerrainCellPipe[] pipes) = BuildLevel();
             pipes[0 * W + 2] = TerrainCellPipe.None;
-            Assert.IsFalse(TerrainGenerator.Generate(context, pipes, AllDrops).Success);
+            Assert.IsFalse(TerrainGenerator.Generate(context, pipes, Seeded).Success);
         }
 
         [Test]
@@ -159,7 +141,7 @@ namespace MarbleOrchestra.Grid.Editor.Tests
             context.SoundKey[0 * W + 2] = kick;
             context.SoundKey[1 * W + 3] = snare;
             context.LevelLoopSteps = 16;
-            TerrainPuzzleData data = Generate(context, pipes, new TerrainGenerationSettings { seed = 3, dropChance = 0.5f });
+            TerrainPuzzleData data = Generate(context, pipes, new TerrainGenerationSettings { seed = 3 });
             PuzzleReference reference = new PuzzleReference(data, context);
 
             List<MusicSequence> expected = reference.ExpectedMusic(All);

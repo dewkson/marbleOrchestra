@@ -24,7 +24,8 @@ namespace MarbleOrchestra.Grid.Editor
         {
             Pipe,
             Content,
-            Visuals
+            Visuals,
+            Terrain
         }
 
         private enum VisualTool
@@ -34,7 +35,7 @@ namespace MarbleOrchestra.Grid.Editor
             Erase
         }
 
-        private static readonly string[] LayerTabLabels = { "Pipe", "Content", "Visuals" };
+        private static readonly string[] LayerTabLabels = { "Pipe", "Content", "Visuals", "Terrain" };
         private static readonly string[] VisualToolLabels = { "Auswählen", "Effekt malen", "Radierer" };
         private static readonly Color DefaultTerrainColor = new Color(0.30f, 0.45f, 0.20f); // TrackBlockSpawner's own default terrain color (see 0032)
 
@@ -75,6 +76,7 @@ namespace MarbleOrchestra.Grid.Editor
         private LevelData level;
         private PaintLayer activeLayer;
         private readonly TerrainPuzzleEditorPanel terrainPanel = new TerrainPuzzleEditorPanel();
+        private readonly TerrainAuthoringPanel terrainAuthoringPanel = new TerrainAuthoringPanel();
         private PipeDefinition[] availablePipes = new PipeDefinition[0];
         private CellContentDefinition[] availableContents = new CellContentDefinition[0];
         private UnityEngine.Object selectedBrush;
@@ -84,7 +86,9 @@ namespace MarbleOrchestra.Grid.Editor
         private Vector2 sidePanelScroll;
         private Vector2 gridScroll;
 
-        private const float SidePanelWidth = 300f; // fixed left column width, identical for all tabs
+        private const float SidePanelWidth = 300f; // fixed left column width of the Pipe/Content/Visuals tabs
+        private const float TerrainSidePanelWidth = 460f; // the Terrain tab's settings need more room (ticket 0085)
+        private float CurrentSidePanelWidth => activeLayer == PaintLayer.Terrain ? TerrainSidePanelWidth : SidePanelWidth;
 
         // Cards have no background color of their own any more - block
         // colors belong to the cell (Visuals tab). New pipes still get this
@@ -129,11 +133,15 @@ namespace MarbleOrchestra.Grid.Editor
         {
             RefreshPalette();
             Undo.undoRedoPerformed += Repaint;
+            Undo.undoRedoPerformed += terrainAuthoringPanel.OnUndoRedo;
+            terrainAuthoringPanel.Enable();
         }
 
         private void OnDisable()
         {
             Undo.undoRedoPerformed -= Repaint;
+            Undo.undoRedoPerformed -= terrainAuthoringPanel.OnUndoRedo;
+            terrainAuthoringPanel.Dispose();
         }
 
         private void OnFocus()
@@ -217,9 +225,6 @@ namespace MarbleOrchestra.Grid.Editor
             DrawSubLevelPanel();
             EditorGUILayout.Space();
 
-            terrainPanel.Draw(level);
-            EditorGUILayout.Space();
-
             PaintLayer newLayer = (PaintLayer)GUILayout.Toolbar((int)activeLayer, LayerTabLabels);
             if (newLayer != activeLayer)
             {
@@ -232,13 +237,13 @@ namespace MarbleOrchestra.Grid.Editor
 
             EditorGUILayout.Space();
 
-            // Left column: fixed width for every tab, scrolls vertically on its
+            // Left column: fixed width per tab (wider for Terrain), scrolls vertically on its
             // own. Right side: the grid in a scroll view filling the rest.
             EditorGUILayout.BeginHorizontal(GUILayout.ExpandHeight(true));
 
             sidePanelScroll = EditorGUILayout.BeginScrollView(sidePanelScroll, false, false,
                 GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none,
-                GUILayout.Width(SidePanelWidth), GUILayout.ExpandHeight(true));
+                GUILayout.Width(CurrentSidePanelWidth), GUILayout.ExpandHeight(true));
             DrawPalette();
             EditorGUILayout.EndScrollView();
 
@@ -552,7 +557,7 @@ namespace MarbleOrchestra.Grid.Editor
         private void DrawPalette()
         {
             // Leave room for the side panel's vertical scrollbar.
-            EditorGUILayout.BeginVertical(GUILayout.Width(SidePanelWidth - 16f));
+            EditorGUILayout.BeginVertical(GUILayout.Width(CurrentSidePanelWidth - 16f));
 
             if (activeLayer == PaintLayer.Pipe)
             {
@@ -564,6 +569,17 @@ namespace MarbleOrchestra.Grid.Editor
             if (activeLayer == PaintLayer.Visuals)
             {
                 DrawVisualsPalette();
+                EditorGUILayout.EndVertical();
+                return;
+            }
+
+            if (activeLayer == PaintLayer.Terrain)
+            {
+                // Authoring first (terrain-first workflow, ticket 0085);
+                // the terrain blocks are cut from it at the very end.
+                terrainAuthoringPanel.Draw(level);
+                EditorGUILayout.Space();
+                terrainPanel.Draw(level);
                 EditorGUILayout.EndVertical();
                 return;
             }
@@ -1669,7 +1685,7 @@ namespace MarbleOrchestra.Grid.Editor
                 DrawSelectedCellBorder(rect);
             }
 
-            if (terrainPanel.ShowCellOverlay) DrawTerrainBlockLabel(rect, index);
+            if (activeLayer == PaintLayer.Terrain && terrainPanel.ShowCellOverlay) DrawTerrainBlockLabel(rect, index);
 
             DrawGridLines(rect);
 
@@ -1878,6 +1894,7 @@ namespace MarbleOrchestra.Grid.Editor
         {
             Event e = Event.current;
             if (!rect.Contains(e.mousePosition)) return;
+            if (activeLayer == PaintLayer.Terrain) return; // the terrain is edited in 3D, the grid only shows the track here
 
             if (activeLayer == PaintLayer.Pipe && HandlePipeDrop(e, index)) return;
 

@@ -35,6 +35,9 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private List<TerrainBlockData> blocks = new List<TerrainBlockData>();
         [SerializeField] private List<int> placement = new List<int>();
         [SerializeField] private float minTrackHeight; // lowest groove a valid arrangement may reach - settings.minTrackHeight, or lower if the original solution itself goes lower (trigger falls)
+        [SerializeField] private string authoredSource;     // hash of the authored terrain (TerrainAuthoringData) the blocks were cut from - empty: TerrainGenerator (ticket 0085, Phase 5)
+        [SerializeField] private float trackInclineDegrees; // the track system's slope of straight Normal blocks at cutting time - 0 for TerrainGenerator blocks
+        [SerializeField] private float trackCellSize;
 
         public bool Enabled => enabled;
         public void SetEnabled(bool value) => enabled = value;
@@ -44,6 +47,25 @@ namespace MarbleOrchestra.Grid
         public int GeneratedWidth => generatedWidth;
         public int GeneratedHeight => generatedHeight;
         public float MinTrackHeight => minTrackHeight;
+
+        /// The blocks were cut from the level's authored terrain (see
+        /// AuthoredTerrainSlicer), not made by TerrainGenerator.
+        public bool FromAuthoredTerrain => !string.IsNullOrEmpty(authoredSource);
+        public string AuthoredSource => authoredSource;
+
+        /// Height a straight Normal block's own slope takes off the groove
+        /// (TrackConstraintSolver.SurfaceInclination) - the validator's
+        /// height chain includes it, so it matches the game's track. 0 for
+        /// TerrainGenerator blocks (their chain never had slopes).
+        public float StraightTrackDrop => trackCellSize * Mathf.Tan(trackInclineDegrees * Mathf.Deg2Rad);
+
+        /// After Assign: the blocks come from an authored terrain.
+        public void SetAuthoredSource(string sourceHash, float inclineDegrees, float cellSize)
+        {
+            authoredSource = sourceHash;
+            trackInclineDegrees = inclineDegrees;
+            trackCellSize = cellSize;
+        }
 
         /// Generated terrain exists and matches this grid size.
         public bool HasTerrainFor(int width, int height) =>
@@ -58,6 +80,9 @@ namespace MarbleOrchestra.Grid
         public void Assign(int width, int height, List<TerrainBlockData> newBlocks, int[] newPlacement, float newMinTrackHeight)
         {
             minTrackHeight = newMinTrackHeight;
+            authoredSource = null;
+            trackInclineDegrees = 0f;
+            trackCellSize = 0f;
             generatedWidth = width;
             generatedHeight = height;
             blocks = newBlocks;
@@ -68,6 +93,7 @@ namespace MarbleOrchestra.Grid
         {
             generatedWidth = 0;
             generatedHeight = 0;
+            authoredSource = null;
             blocks.Clear();
             placement.Clear();
         }

@@ -29,12 +29,19 @@ namespace MarbleOrchestra.Grid
     /// One submesh per block material (TrackBlockSpawner.
     /// ResolveBlockMaterial), so per-cell and per-SubLevel colors still work.
     /// Lives in the spawner's local space, as a child of its filler root.
+    ///
+    /// With an authored terrain (ticket 0085) the track blocks become
+    /// landscape too (Input.GrooveInserts): their cells are terrain cells,
+    /// pinned only along the rail corridor (groove + shoulder width), with
+    /// the groove cut out exactly (RailCellSurface) - the TrackBlock, now a
+    /// TrackBlock.GrooveInsert, shows just its groove in that hole.
     /// </summary>
     public sealed class SeamlessTerrain : MonoBehaviour
     {
         public const string ObjectName = "SeamlessTerrain";
         private const float MinHeight = 0.01f; // never below the shared floor
         private const float SorOmega = 1.85f;
+        private const float AuthoredTolerance = 0.005f;
 
         public delegate bool HeightmapLookup(Vector2Int cell, out TerrainBlockData block, out float absoluteReference);
 
@@ -51,7 +58,15 @@ namespace MarbleOrchestra.Grid
             public float HeightmapLift; // the heightmap's track height is the groove floor - lifted to shoulder level
             public System.Func<Vector2Int, Material> MaterialFor;
             public float FallbackHeight;
+            public TerrainAuthoringData Authored; // authored landscape (ticket 0085) - replaces the base field when it matches the grid
+            public Dictionary<Vector2Int, TrackBlock> GrooveInserts; // track blocks shown as groove inserts (TrackBlock.GrooveInsert): their cells are terrain, only the groove is cut out - authored terrain only
+            public float GrooveRadius;
+            public float RailShoulderWidth; // corridor = GrooveRadius + this, pinned to the block's shoulder (BaseTerrainSettings.railShoulderWidth)
+            public bool AuthoredBlocks;     // terrain puzzle cut from the authored terrain (ticket 0085, Phase 5): the base comes from the PLACED blocks (Heightmap) on the authored lattice
         }
+
+        private const int InsertCellDetail = 3;     // fine grid of a groove-insert cell: this many steps per heightmap step
+        private const float InsertOverlap = 0.003f; // the terrain reaches this far over the groove's rim - no hairline gaps
 
         private Mesh mesh;
         private int width;
@@ -60,6 +75,8 @@ namespace MarbleOrchestra.Grid
         private int samplesX;
         private float[] heights;
         private HashSet<Vector2Int> terrainCells;
+        private Dictionary<Vector2Int, TrackBlock> inserts = new Dictionary<Vector2Int, TrackBlock>();
+        private float corridor;
 
         public static SeamlessTerrain Build(Transform parent, Input input)
         {
@@ -118,9 +135,16 @@ namespace MarbleOrchestra.Grid
         {
             width = input.Width;
             height = input.Height;
-            resolution = Mathf.Max(2, input.Resolution);
+
+            // An authored terrain (see TerrainAuthoringData) IS the base:
+            // used sample for sample on its own lattice, not resampled or
+            // smoothed - what was authored is what is shown.
+            TerrainAuthoringData authored = input.Authored != null && input.Authored.Matches(width, height) ? input.Authored : null;
+            resolution = authored != null ? authored.StepsPerCell : Mathf.Max(2, input.Resolution);
             terrainCells = input.TerrainCells;
             float cellSize = input.CellSize;
+            inserts = authored != null && input.GrooveInserts != null ? input.GrooveInserts : new Dictionary<Vector2Int, TrackBlock>();
+            corridor = input.GrooveRadius + input.RailShoulderWidth;
 
             samplesX = width * resolution + 1;
             int samplesY = height * resolution + 1;
@@ -129,7 +153,14 @@ namespace MarbleOrchestra.Grid
             bool[] active = new bool[count];
             bool[] pinned = new bool[count];
             float[] pinValue = new float[count];
-            float[] baseHeight = BuildBaseField(input, samplesY);
+            // A terrain puzzle cut from the authored terrain: the blocks lying
+            // on the cells now, on the same lattice - in the original
+            // arrangement exactly the authored terrain again.
+            bool fromBlocks = authored != null && input.AuthoredBlocks && input.Heightmap != null;
+            // A cell without a block (a 15-Puzzle's free slot) keeps the
+            // authored landscape of that cell.
+            float[] baseHeight = authored != null && !fromBlocks ? (float[])authored.Heights.Clone()
+                : BuildBaseField(input, samplesY, fromBlocks ? authored.Heights : null);
 
             for (int vy = 0; vy < samplesY; vy++)
             {
@@ -142,7 +173,11 @@ namespace MarbleOrchestra.Grid
                         if (!input.RailBlocks.TryGetValue(cell, out TrackBlock block) || block == null) continue;
 
                         active[k] = true;
-                        float shoulder = ShoulderHeight(block, SamplePosition(vx, vy, cellSize));
+                        Vector2 point = SamplePosition(vx, vy, cellSize);
+                        // A groove insert fixes only its corridor; the rest
+                        // of its cell is landscape.
+                        if (inserts.ContainsKey(cell) && CenterlineDistance(block, point) > corridor) continue;
+                        float shoulder = ShoulderHeight(block, point);
                         pinValue[k] = pinned[k] ? Mathf.Min(pinValue[k], shoulder) : shoulder;
                         pinned[k] = true;
                     }
@@ -151,18 +186,28 @@ namespace MarbleOrchestra.Grid
 
             // Seams between the base field's cells (on a terrain puzzle:
             // between heightmaps that don't fit each other) softened a bit.
-            Relax(baseHeight, active, pinned, samplesY, resolution * 2, 0.5f);
+            if (authored == null) Relax(baseHeight, active, pinned, samplesY, resolution * 2, 0.5f);
 
             // Correction: exact at the pinned rail edges, harmonic (smooth)
             // in between.
             float[] correction = new float[count];
             bool anyPinned = false;
+            float largestCorrection = 0f;
             for (int k = 0; k < count; k++)
             {
                 if (!pinned[k]) continue;
                 correction[k] = pinValue[k] - baseHeight[k];
+                largestCorrection = Mathf.Max(largestCorrection, Mathf.Abs(correction[k]));
                 anyPinned = true;
             }
+
+            // The authored terrain was generated on these very rails, so
+            // the correction should be ~0. More means the rails moved since
+            // (track edited, or a puzzle arrangement other than the
+            // original) - still seamless, but bent away from what was
+            // authored.
+            if (authored != null && !fromBlocks && largestCorrection > AuthoredTolerance)
+                Debug.Log($"SeamlessTerrain: authored terrain '{authored.name}' is off the rails by up to {largestCorrection:0.###} - bent onto them. If the track itself changed, regenerate it in the Level Grid Editor's Terrain tab.");
             if (anyPinned)
             {
                 int iterations = Mathf.Min(1200, 3 * Mathf.Max(samplesX, samplesY));
@@ -178,7 +223,7 @@ namespace MarbleOrchestra.Grid
 
         /// Cell heights interpolated between cell centers - or, on a terrain
         /// puzzle, the heightmaps of the terrain blocks around each point.
-        private float[] BuildBaseField(Input input, int samplesY)
+        private float[] BuildBaseField(Input input, int samplesY, float[] withoutBlock = null)
         {
             float[] cellHeight = new float[width * height];
             for (int i = 0; i < cellHeight.Length; i++) cellHeight[i] = float.NaN;
@@ -202,7 +247,13 @@ namespace MarbleOrchestra.Grid
                         int n = 0;
                         foreach (Vector2Int cell in TouchingCells(vx, vy))
                         {
-                            if (!input.Heightmap(cell, out TerrainBlockData block, out float reference) || block == null) continue;
+                            if (!input.Heightmap(cell, out TerrainBlockData block, out float reference) || block == null)
+                            {
+                                if (withoutBlock == null) continue;
+                                sum += withoutBlock[vy * samplesX + vx];
+                                n++;
+                                continue;
+                            }
                             float u = (vx - cell.x * resolution) / (float)resolution;
                             float v = (vy - cell.y * resolution) / (float)resolution;
                             sum += reference + SampleHeightmap(block, u, v) + input.HeightmapLift;
@@ -339,6 +390,11 @@ namespace MarbleOrchestra.Grid
             foreach (Vector2Int cell in input.TerrainCells)
             {
                 List<int> triangles = TrianglesFor(cell);
+                if (inserts.TryGetValue(cell, out TrackBlock insert))
+                {
+                    AppendInsertCell(input, cell, insert, vertices, uvs, triangles, cellSize);
+                    continue;
+                }
                 for (int j = 0; j < resolution; j++)
                 {
                     for (int i = 0; i < resolution; i++)
@@ -376,6 +432,110 @@ namespace MarbleOrchestra.Grid
             gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             gameObject.AddComponent<MeshRenderer>().sharedMaterials = materials.ToArray();
         }
+
+        /// A groove-insert cell: landscape on a fine grid with the groove cut
+        /// out exactly (RailCellSurface) - the TrackBlock's groove insert
+        /// sits in the hole. Corridor points take the block's exact
+        /// shoulder; the rest follows the heightmap. Cell edges towards
+        /// anything but another insert use the heightmap only, so they match
+        /// the neighbour's coarse edge without cracks. Towards another
+        /// insert a wall goes down to the floor: hidden where both are level,
+        /// the step where a trigger drop makes them differ.
+        private void AppendInsertCell(Input input, Vector2Int cell, TrackBlock block, List<Vector3> vertices, List<Vector2> uvs, List<int> triangles, float cellSize)
+        {
+            float half = cellSize * 0.5f;
+            Vector2 center = new Vector2(cell.x * cellSize, cell.y * cellSize);
+            Vector2 min = center - new Vector2(half, half);
+            float eps = cellSize * 1e-4f;
+            float radius = input.GrooveRadius;
+            bool closed = block.TryGetClosedEnd(out bool closedAtEntry, out float wallZ);
+
+            float Hole(Vector2 p)
+            {
+                Vector3 local = ToBlockLocal(block, p);
+                float s = block.CenterlineDistance(local) - (radius - InsertOverlap);
+                if (closed)
+                    s = Mathf.Max(s, closedAtEntry ? (wallZ + InsertOverlap) - local.z : local.z - (wallZ - InsertOverlap));
+                return s;
+            }
+
+            float Height(Vector2 p)
+            {
+                bool onLeft = p.x - min.x < eps, onRight = min.x + cellSize - p.x < eps;
+                bool onBottom = p.y - min.y < eps, onTop = min.y + cellSize - p.y < eps;
+                bool towardsOther = (onLeft && !inserts.ContainsKey(cell + Vector2Int.left)) || (onRight && !inserts.ContainsKey(cell + Vector2Int.right))
+                    || (onBottom && !inserts.ContainsKey(cell + Vector2Int.down)) || (onTop && !inserts.ContainsKey(cell + Vector2Int.up));
+                if (!towardsOther && CenterlineDistance(block, p) <= corridor) return ShoulderHeight(block, p);
+                return SampleHeights(p, cellSize);
+            }
+
+            RailCellSurface.Append(min, cellSize, resolution * InsertCellDetail, Hole, Height, null,
+                vertices, uvs, p => p / cellSize, triangles, null);
+
+            int n = resolution * InsertCellDetail;
+            foreach (Vector2Int side in new[] { Vector2Int.down, Vector2Int.up, Vector2Int.left, Vector2Int.right })
+            {
+                Vector2Int neighbour = cell + side;
+                if (!inserts.ContainsKey(neighbour))
+                {
+                    AddBorderWall(input, cell, side, vertices, uvs, triangles, cellSize);
+                    continue;
+                }
+
+                Vector3 outward = new Vector3(side.x, 0f, side.y);
+                for (int s = 0; s < n; s++)
+                {
+                    Vector2 p0, p1;
+                    if (side.y != 0)
+                    {
+                        float y = side.y < 0 ? min.y : min.y + cellSize;
+                        p0 = new Vector2(min.x + s * cellSize / n, y);
+                        p1 = new Vector2(min.x + (s + 1) * cellSize / n, y);
+                    }
+                    else
+                    {
+                        float x = side.x < 0 ? min.x : min.x + cellSize;
+                        p0 = new Vector2(x, min.y + s * cellSize / n);
+                        p1 = new Vector2(x, min.y + (s + 1) * cellSize / n);
+                    }
+                    if (Hole(p0) < 0f || Hole(p1) < 0f) continue; // the groove insert has its own end wall
+
+                    Vector3 top0 = new Vector3(p0.x, Height(p0), p0.y);
+                    Vector3 top1 = new Vector3(p1.x, Height(p1), p1.y);
+                    int start = vertices.Count;
+                    vertices.Add(top0); vertices.Add(top1);
+                    vertices.Add(new Vector3(top0.x, 0f, top0.z)); vertices.Add(new Vector3(top1.x, 0f, top1.z));
+                    float along0 = (top0.x + top0.z) / cellSize, along1 = (top1.x + top1.z) / cellSize;
+                    uvs.Add(new Vector2(along0, top0.y / cellSize)); uvs.Add(new Vector2(along1, top1.y / cellSize));
+                    uvs.Add(new Vector2(along0, 0f)); uvs.Add(new Vector2(along1, 0f));
+                    AddFacing(vertices, triangles, start, start + 1, start + 2, outward);
+                    AddFacing(vertices, triangles, start + 1, start + 3, start + 2, outward);
+                }
+            }
+        }
+
+        /// The final heightmap, bilinear between its samples, at a
+        /// spawner-local X/Z point.
+        private float SampleHeights(Vector2 p, float cellSize)
+        {
+            float fx = Mathf.Clamp((p.x / cellSize + 0.5f) * resolution, 0f, samplesX - 1);
+            int samplesY = heights.Length / samplesX;
+            float fy = Mathf.Clamp((p.y / cellSize + 0.5f) * resolution, 0f, samplesY - 1);
+            int x0 = Mathf.Min(Mathf.FloorToInt(fx), samplesX - 2), y0 = Mathf.Min(Mathf.FloorToInt(fy), samplesY - 2);
+            float tx = fx - x0, ty = fy - y0;
+            int k = y0 * samplesX + x0;
+            float bottom = Mathf.Lerp(heights[k], heights[k + 1], tx);
+            float top = Mathf.Lerp(heights[k + samplesX], heights[k + samplesX + 1], tx);
+            return Mathf.Lerp(bottom, top, ty);
+        }
+
+        private static Vector3 ToBlockLocal(TrackBlock block, Vector2 point)
+        {
+            Transform t = block.transform;
+            return Quaternion.Inverse(t.localRotation) * new Vector3(point.x - t.localPosition.x, 0f, point.y - t.localPosition.z);
+        }
+
+        private static float CenterlineDistance(TrackBlock block, Vector2 point) => block.CenterlineDistance(ToBlockLocal(block, point));
 
         private void AddBorderWall(Input input, Vector2Int cell, Vector2Int side, List<Vector3> vertices, List<Vector2> uvs, List<int> triangles, float cellSize)
         {

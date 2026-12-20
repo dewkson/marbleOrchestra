@@ -38,14 +38,11 @@ namespace MarbleOrchestra.Grid
     ///
     /// 1. Original paths - the same Start->Goal walk the game uses
     ///    (GridPathTracer), per Start, inside its own SubLevel.
-    /// 2. Track heights - chained along each path exactly like
-    ///    TrackBlockSpawner chains them: start at the cell's Start height,
-    ///    music triggers (bound to their cell) drop the marble by their
-    ///    FallHeight. On top of that, normal blocks get a seeded drop of a
-    ///    whole number of heightSteps - the block's own slope, which later
-    ///    makes it a one-way block (a marble can't roll uphill). A drop is
-    ///    never given if it would take the rest of the track below
-    ///    minTrackHeight.
+    /// 2. Track heights - chained along each path like TrackBlockSpawner
+    ///    chains them: start at the cell's Start height, music triggers
+    ///    (bound to their cell) drop the marble by their FallHeight. The
+    ///    terrain adds no slopes of its own (DropSteps stays 0) - the track
+    ///    system alone decides the track's heights (see 0085).
     /// 3. Landscape - every sample takes the height of the nearest point
     ///    on a track centerline, flat inside a corridor around the groove,
     ///    then blends (over blendDistance) into seeded value noise:
@@ -79,7 +76,6 @@ namespace MarbleOrchestra.Grid
 
             // --- 1 + 2: original paths and their heights. ---
             List<Segment> pathSegments = new List<Segment>();
-            System.Random dropRandom = new System.Random(settings.seed);
 
             foreach (Vector2Int start in FindStarts(context, pipes))
             {
@@ -90,7 +86,7 @@ namespace MarbleOrchestra.Grid
                     continue;
                 }
 
-                if (!ChainPathHeights(context, pipes, trace.OrderedPath, settings, dropRandom, result)) continue;
+                if (!ChainPathHeights(context, pipes, trace.OrderedPath, settings, result)) continue;
                 result.OriginalPaths.Add(trace.OrderedPath);
                 AddPathSegments(context, trace.OrderedPath, result.TrackCells, resolution, pathSegments);
             }
@@ -175,7 +171,7 @@ namespace MarbleOrchestra.Grid
         }
 
         private static bool ChainPathHeights(TerrainPuzzleContext context, TerrainCellPipe[] pipes, IReadOnlyList<Vector2Int> path,
-            TerrainGenerationSettings settings, System.Random dropRandom, TerrainGenerationResult result)
+            TerrainGenerationSettings settings, TerrainGenerationResult result)
         {
             int count = path.Count;
             foreach (Vector2Int cell in path)
@@ -184,10 +180,6 @@ namespace MarbleOrchestra.Grid
                 result.Warnings.Add($"Cell {cell} belongs to two tracks - the second track is ignored for the terrain.");
                 return false;
             }
-
-            // Falls still to come after step i - a drop must leave room for them.
-            float[] fallsAfter = new float[count];
-            for (int i = count - 2; i >= 0; i--) fallsAfter[i] = fallsAfter[i + 1] + FallAt(context, path[i + 1], i + 1, count);
 
             float previousExit = context.StartHeight[context.Index(path[0])];
 
@@ -200,19 +192,10 @@ namespace MarbleOrchestra.Grid
 
                 float reference = previousExit - FallAt(context, cell, i, count);
 
-                int dropSteps = 0;
-                bool mayDrop = i > 0 && i < count - 1 && !context.HasTrigger[index];
-                // Always draw both numbers, so one block's floor clamp never
-                // shifts the random sequence of every block after it.
-                double roll = dropRandom.NextDouble();
-                int wanted = dropRandom.Next(1, Mathf.Max(1, settings.maxDropSteps) + 1);
-                if (mayDrop && roll < settings.dropChance)
-                {
-                    dropSteps = wanted;
-                    while (dropSteps > 0 && reference - dropSteps * settings.heightStep - fallsAfter[i] < settings.minTrackHeight - 1e-4f) dropSteps--;
-                }
-
-                float drop = dropSteps * settings.heightStep;
+                // The terrain never invents its own slopes (see 0085): the
+                // only drops are the track system's trigger falls.
+                const int dropSteps = 0;
+                const float drop = 0f;
 
                 TerrainTrackCell track = new TerrainTrackCell
                 {
@@ -291,8 +274,8 @@ namespace MarbleOrchestra.Grid
         {
             TerrainHeightfield field = new TerrainHeightfield(context.Width, context.Height, resolution);
             River river = new River(context, settings);
-            float seedOffsetX = Hash(settings.seed, 17, 3) * 1000f;
-            float seedOffsetY = Hash(settings.seed, 29, 5) * 1000f;
+            float seedOffsetX = DeterministicNoise.Hash(settings.seed, 17, 3) * 1000f;
+            float seedOffsetY = DeterministicNoise.Hash(settings.seed, 29, 5) * 1000f;
 
             for (int sy = 0; sy < field.SamplesY; sy++)
             {
@@ -304,7 +287,7 @@ namespace MarbleOrchestra.Grid
                     // 0 inside the flat track corridor, 1 in open landscape.
                     float openness = SmoothStep01((distance - settings.trackCorridorHalfWidth) / Mathf.Max(settings.blendDistance, 1e-3f));
 
-                    float noise = Fbm(p.x * settings.noiseFrequency + seedOffsetX, p.y * settings.noiseFrequency + seedOffsetY, settings.seed) * 2f - 1f;
+                    float noise = DeterministicNoise.Fbm(p.x * settings.noiseFrequency + seedOffsetX, p.y * settings.noiseFrequency + seedOffsetY, settings.seed) * 2f - 1f;
                     TerrainFeature feature = TerrainFeature.Ground;
                     float relief = noise;
 
@@ -394,44 +377,6 @@ namespace MarbleOrchestra.Grid
         {
             t = Mathf.Clamp01(t);
             return t * t * (3f - 2f * t);
-        }
-
-        // --- Deterministic value noise (integer hash, no Unity noise). ---
-
-        private static float Hash(int x, int y, int seed)
-        {
-            unchecked
-            {
-                uint h = (uint)x * 374761393u + (uint)y * 668265263u + (uint)seed * 2246822519u;
-                h = (h ^ (h >> 13)) * 1274126177u;
-                h ^= h >> 16;
-                return (h & 0xFFFFFF) / 16777215f;
-            }
-        }
-
-        private static float ValueNoise(float x, float y, int seed)
-        {
-            int ix = Mathf.FloorToInt(x);
-            int iy = Mathf.FloorToInt(y);
-            float fx = SmoothStep01(x - ix);
-            float fy = SmoothStep01(y - iy);
-            float a = Mathf.Lerp(Hash(ix, iy, seed), Hash(ix + 1, iy, seed), fx);
-            float b = Mathf.Lerp(Hash(ix, iy + 1, seed), Hash(ix + 1, iy + 1, seed), fx);
-            return Mathf.Lerp(a, b, fy);
-        }
-
-        /// Three octaves of value noise, normalized to [0, 1].
-        private static float Fbm(float x, float y, int seed)
-        {
-            float sum = 0f, amplitude = 1f, total = 0f, frequency = 1f;
-            for (int octave = 0; octave < 3; octave++)
-            {
-                sum += ValueNoise(x * frequency, y * frequency, seed + octave * 101) * amplitude;
-                total += amplitude;
-                amplitude *= 0.5f;
-                frequency *= 2f;
-            }
-            return sum / total;
         }
     }
 }

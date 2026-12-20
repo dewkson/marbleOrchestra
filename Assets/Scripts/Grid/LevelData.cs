@@ -138,6 +138,8 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private List<SubLevelDefinition> subLevels = new List<SubLevelDefinition>();
         [Tooltip("Terrain puzzle (see TerrainGenerator): landscape generated from the original solution, cut into terrain blocks. Edited in the Level Grid Editor, Terrain Puzzle section.")]
         [SerializeField] private TerrainPuzzleData terrainPuzzle = new TerrainPuzzleData();
+        [Tooltip("Authored landscape of this level (see TerrainAuthoringData, ticket 0085): generated from the track, then sculpted by hand. A separate asset; edited in the Level Grid Editor's Terrain tab. Used by Seamless Terrain.")]
+        [SerializeField] private TerrainAuthoringData terrainAuthoring;
 
         public int Width => width;
         public int Height => height;
@@ -171,6 +173,8 @@ namespace MarbleOrchestra.Grid
         public IReadOnlyList<ColorOverride> BlockColorOverrides => blockColorOverrides;
         public IReadOnlyList<SubLevelDefinition> SubLevels => subLevels;
         public TerrainPuzzleData TerrainPuzzle => terrainPuzzle ?? (terrainPuzzle = new TerrainPuzzleData());
+        public TerrainAuthoringData TerrainAuthoring => terrainAuthoring;
+        public void SetTerrainAuthoring(TerrainAuthoringData data) => terrainAuthoring = data;
         public IReadOnlyList<CellVisualEffect> VisualEffects => visualEffects;
         public BlockColorSettings DefaultBlockColors => defaultBlockColors ?? (defaultBlockColors = new BlockColorSettings());
         public bool InstrumentHitAnimation => instrumentHitAnimation;

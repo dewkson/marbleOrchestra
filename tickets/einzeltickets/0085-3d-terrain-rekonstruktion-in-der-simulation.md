@@ -3,7 +3,7 @@ id: 0085
 title: 3D-Terrain-Rekonstruktion aus Terrainblöcken in der Simulation
 type: Feature
 priority: High
-status: In Progress
+status: Done
 area: Gameplay
 created: 2026-12-18
 ---
@@ -67,3 +67,58 @@ durchgehende Miniaturlandschaft ohne Lücken, Überlappungen oder Höhensprünge
   wirkte als Flickenteppich mit Kanten - gewünscht ist ein nahtloses Terrain. `TerrainLandscapeBlock` komplett entfernt,
   `TrackBlockSpawner` auf den Stand vor heute zurückgesetzt. Weiter in **0088** (Umschalter Blöcke / Nahtloses Terrain);
   Terrain-Gefälle und -Starthöhe gelten dort nur noch im Modus „Seamless Terrain".
+- 2026-12-20 **Neuausrichtung: Terrain-First-Authoring** (Track ist Vorgabe, Terrain wird separat erzeugt, von Hand
+  modelliert und erst am Ende in Blöcke geschnitten). Phasen: 2a Track-Solver, 2b Basis-Terrain + `TerrainAuthoringData`
+  (eigenes Asset), 3 Sculpting (Unity-Terrain als Editor-Werkbank, Spurschutz), 4 Raster-Schnittvorschau, 5 Blockextraktion.
+  **Phase 2a erledigt:** Höhen-/Gefälleregeln aus `TrackBlockSpawner.BuildTrack` in den reinen `TrackConstraintSolver`
+  ausgelagert (Blocktyp, Richtungen, Kurve, Yaw, Trigger-Fall inkl. Minimum, Neigung, Körperhöhe mit minBlockHeight,
+  Schulterhöhe); Spawner und `TrackBlock.ShoulderSurfaceY` nutzen ihn. Zufällige `dropSteps` des Generators entfernt,
+  ebenso `TerrainInclination`/`TerrainStartHeight` im Spawner - das Terrain verändert die Bahn nicht mehr; Gefälle
+  kommen nur aus dem Track-System (Trigger-Fälle bleiben). Tests: `TrackConstraintSolverTests`. Bestehende Terrains
+  neu generieren.
+- 2026-12-20 **Phase 2b umgesetzt:** `TerrainAuthoringData` (eigenes Asset, in LevelData referenziert): eine Heightmap über
+  das ganze Grid, `stepsPerCell` Schritte pro Zelle, Nachbarzellen teilen ihre Kantensamples. `TrackLayout` ermittelt
+  ohne Play-Modus alle Schienen (komplette Tracks über `TrackConstraintSolver`, übrige Karten als Vorschau-Schienen
+  wie `SyncPreviewBlocks`) samt Schulterhöhe und Fingerprint. `BaseTerrainGenerator`: Samples auf Schienenzellen exakt
+  auf Schulterhöhe gepinnt, dazwischen harmonische Füllung (SOR), außerhalb des Schutzkorridors
+  (`protectionMargin`/`blendDistance`) `landscapeOffset` + deterministisches Rauschen (`DeterministicNoise`, aus dem
+  TerrainGenerator ausgelagert). Level Grid Editor: neuer Tab **Terrain** (Asset anlegen/zuweisen, Einstellungen,
+  Generate/Reset, 3D-Vorschau in der Scene-View mit Rillen-Mittellinien, Hinweis bei geändertem Track); das
+  Terrain-Puzzle-Panel ist in diesen Tab umgezogen. `SeamlessTerrain` nutzt die Heightmap direkt (ohne Resampling/
+  Glättung), die Schienen-Korrektur bleibt als Sicherheitsnetz und meldet Abweichungen. Tests: `BaseTerrainTests`.
+- 2026-12-20 **Blöcke werden Terrain (Variante B):** Schienenzellen eines kompletten Tracks sind jetzt Landschaft;
+  fest ist nur noch der Schienenkorridor (Rille + `railShoulderWidth` Schulter, auf Schulterhöhe gepinnt), der Rest
+  der Zelle ist freie Heightmap. Die Rille wird exakt ausgeschnitten (`RailCellSurface`, feines Raster mit Clipping
+  an der Rillenkante, auch in Kurven) und vom TrackBlock im neuen Modus `GrooveInsert` gefüllt (nur Rille + eigene
+  Wände sichtbar, Collider/Traces/Trigger/Effekte bleiben am Block). Optionales Rillenmaterial (z. B. Stein) in den
+  Terrain-Einstellungen. Vorschaukarten bleiben ganze Blöcke; Moos auf Einsatz-Blöcken ausgeblendet. Vorschau im
+  Editor baut dasselbe. Wände zwischen Schienenzellen zeigen Trigger-Stufen. Bestehende Terrain-Assets neu generieren.
+- 2026-12-20 **Phase 3 umgesetzt (Modellieren):** `TerrainSculptSession` legt ein temporäres Unity-Terrain (nicht
+  gespeichert) 1:1 über die Heightmap (gleicher Punktabstand, Rest des 2^n+1-Quadrats als Löcher); Unity-Pinsel
+  (Raise/Lower, Smooth, Set Height, Stamp) arbeiten darauf. Nach jedem Strich (`TerrainCallbacks.heightmapChanged`,
+  verzögertes `SyncHeightmap`) setzt `TerrainSculptRules` den Schienenkorridor exakt zurück, blendet den Strich zur
+  Bahn hin aus (`Openness`, abschaltbar: „Übergang schützen“) und hält den Höhenbereich ein. Farben per Terrain-Layer
+  (Korridor/Schutzbereich/Landschaft). „Übernehmen“ schreibt ins Asset (Undo), „Verwerfen“ verwirft; Play-Modus und
+  Skript-Reload übernehmen automatisch. Terrain-Tab und Terrain-Puzzle-Panel komplett auf Deutsch (Labels + erklärende
+  Tooltips). Tests: `TerrainSculptRulesTests`.
+- 2026-12-20 **Phase 4 umgesetzt (Rasterschnitt-Vorschau):** `TerrainCut`/`AuthoredCellSurface` beschreiben jedes Feld
+  so, wie es in Phase 5 ausgeschnitten wird (Art Landschaft/Schiene/Vorschaukarte, Strecke-Block-ID, Höhenbereich, vier
+  Kantenprofile) und finden Kanten, an denen Nachbarn nicht aufeinanderpassen (Stufen, z. B. Trigger-Fälle). Die
+  3D-Vorschau wird jetzt Feld für Feld gebaut (Normalen aus der gemeinsamen Heightmap) und zeigt im Terrain-Tab unter
+  „Rasterschnitt“ Schnittlinien entlang der Oberfläche (rot = Stufe), Feldinfos und kann die Blöcke auseinanderziehen.
+  Tests: `Cut_*` in `BaseTerrainTests`.
+- 2026-12-20 **Phase 5 umgesetzt (Terrain-Blöcke ausschneiden):** `AuthoredTerrainSlicer` schneidet das modellierte
+  Terrain in einen `TerrainBlockData` pro Feld (über denselben `TerrainBlockGenerator.Slice` wie das alte Puzzle, also
+  funktionieren Mischen, Sterne, Prüfen und Kartenmarker unverändert). Jeder Block behält Geometrie (die Samples seines
+  Feldes, Kanten mit dem Nachbarn geteilt), Feldposition, Strecken-Block (Karte, Ein-/Ausgang, auf der Strecke),
+  vier Kantenprofile und Merkmale (Korridor = Track, sonst Ground). Höhen relativ zur Rillensohle am Eingang; Blöcke
+  tragen keine eigenen Stufen – das Gefälle gerader Blöcke rechnet die Validator-Kette jetzt nach Laufrichtung mit
+  (`TerrainPuzzleData.StraightTrackDrop`), Trigger-Fälle wie bisher. Im Spiel baut `SeamlessTerrain` das Gelände bei
+  solchen Puzzles aus den gerade liegenden Blöcken (`AuthoredBlocks`); in der Original-Anordnung ergibt das exakt das
+  modellierte Terrain. Terrain-Tab: neuer Abschnitt „Terrain-Blöcke“ (Erzeugen, Hinweis bei verändertem Terrain oder
+  Track). `TerrainPuzzleData` merkt sich die Quelle (Hash der Heightmap). Tests: `Blocks_*` in `BaseTerrainTests`.
+  Bekannte Grenzen: mit „Instrument-Pads anzeigen“ hebt der Solver Trigger-Fälle an, die Validator-Kette nicht;
+  ein vertauschter gerader Block wird im Spiel von der Schienenkorrektur gebogen (nur optisch).
+- 2026-12-20 **Nachträge Phase 5:** Slicer nutzt für den Schienenkorridor die Auflösung, mit der das Terrain erzeugt
+  wurde (nicht die evtl. geänderte Einstellung). 15-Puzzle: Felder ohne Block (freier Platz) zeigen im Spiel die
+  modellierte Landschaft ihres Feldes (bleibt am Feld, wandert nicht mit).

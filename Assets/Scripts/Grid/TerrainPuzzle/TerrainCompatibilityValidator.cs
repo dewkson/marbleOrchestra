@@ -282,7 +282,13 @@ namespace MarbleOrchestra.Grid
                     track.ProblemCell = cell;
                 }
 
-                previousExit = reference + block.TrackSideHeight(exitSide);
+                // The track system's own slope (straight Normal blocks only,
+                // see TrackConstraintSolver.SurfaceInclination): part of the
+                // track, not of the block - it follows the travel direction.
+                bool straightNormal = i > 0 && !context.HasTrigger[index] && entrySide == exitSide.Opposite();
+                float slope = straightNormal ? data.StraightTrackDrop : 0f;
+
+                previousExit = reference + block.TrackSideHeight(exitSide) - slope;
                 if (previousExit < floor && valid)
                 {
                     valid = false;

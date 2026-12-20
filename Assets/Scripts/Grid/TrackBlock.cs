@@ -209,34 +209,37 @@ namespace MarbleOrchestra.Grid
         /// groove on either. The Y is shoulder level (cross-section Y 0)
         /// with Tilt's Drop ramped along the sweep exactly like the mesh
         /// itself - only meaningful outside the groove.
-        public float ShoulderSurfaceY(Vector3 localPoint, out float distanceFromCenterline)
+        public float ShoulderSurfaceY(Vector3 localPoint, out float distanceFromCenterline) =>
+            TrackConstraintSolver.ShoulderOffsetY(localPoint, size.y, Drop, isCurved && !(profile is IClosedEndBlockProfile),
+                curveInVec, curveOutVec, out distanceFromCenterline);
+
+        /// Distance (world units) of a horizontal local-space point from the
+        /// groove's centerline, a closed end's (Start/Goal) groove ending at
+        /// the block center - see TrackConstraintSolver.CenterlineDistance.
+        /// Defines the rail corridor of an authored terrain (ticket 0085).
+        public float CenterlineDistance(Vector3 localPoint)
         {
-            float t;
-            if (isCurved && !(profile is IClosedEndBlockProfile))
-            {
-                float radius = HalfLength;
-                Vector3 fromCenter = localPoint - radius * (curveOutVec - curveInVec);
-                fromCenter.y = 0f;
-                distanceFromCenterline = Mathf.Abs(fromCenter.magnitude - radius);
+            int closedSide = profile is IClosedEndBlockProfile closedEnd ? (closedEnd.ClosedAtEntry ? -1 : 1) : 0;
+            return TrackConstraintSolver.CenterlineDistance(localPoint, size.y, isCurved && closedSide == 0,
+                curveInVec, curveOutVec, closedSide);
+        }
 
-                // Inverse of BuildCurvedMesh's radial(angle): both dot
-                // products are non-negative anywhere inside the square
-                // footprint, so this stays within [0, 90] degrees.
-                float angle = Mathf.Atan2(Vector3.Dot(fromCenter, curveInVec), Vector3.Dot(fromCenter, -curveOutVec));
-                t = Mathf.Clamp01(angle / (Mathf.PI * 0.5f));
-            }
-            else
-            {
-                distanceFromCenterline = Mathf.Abs(localPoint.x);
-                t = Mathf.Clamp01((localPoint.z + HalfLength) / size.y);
-            }
-
-            return Drop * (0.5f - t);
+        /// Start/Goal: which half has no groove and where its internal wall
+        /// sits (local Z, clamped exactly like Rebuild). False otherwise.
+        public bool TryGetClosedEnd(out bool closedAtEntry, out float wallZ)
+        {
+            closedAtEntry = false;
+            wallZ = 0f;
+            if (!(profile is IClosedEndBlockProfile closedEnd)) return false;
+            closedAtEntry = closedEnd.ClosedAtEntry;
+            wallZ = Mathf.Clamp(closedEnd.WallZ, -HalfLength * 0.9f, HalfLength * 0.9f);
+            return true;
         }
 
         private MeshFilter meshFilter;
         private MeshRenderer meshRenderer;
         private MeshCollider meshCollider;
+        private List<int> insertExtraTriangles; // GrooveInsert: walls that belong to the groove (closed end's internal wall, end walls below the groove) - collected during Rebuild
 
         private void OnEnable()
         {
@@ -253,6 +256,7 @@ namespace MarbleOrchestra.Grid
             List<int> grooveTriangles = new List<int>();
             List<Vector3> rimLoop = new List<Vector3>(); // the top surface's outer boundary, before the rounding inset - see AppendRimAndWalls
             List<bool> rimLoopGroove = new List<bool>(); // per rimLoop edge (point i -> i+1): groove material or not
+            insertExtraTriangles = new List<int>();
 
             bool curvedSweep = isCurved && !(profile is IClosedEndBlockProfile);
             footprintHalfX = curvedSweep ? HalfLength : size.x * 0.5f; // a curved block's footprint is the square of side 2*HalfLength (see BuildCurvedMesh)
@@ -301,7 +305,22 @@ namespace MarbleOrchestra.Grid
             mesh.tangents = SanitizeTangents(mesh.tangents, normals);
             mesh.RecalculateBounds();
 
-            meshFilter.sharedMesh = mesh;
+            // A groove insert (see GrooveInsert) renders only the groove and
+            // its own walls; the collider keeps the whole block.
+            Mesh renderMesh = mesh;
+            if (grooveInsert && !grooveOnly)
+            {
+                renderMesh = Instantiate(mesh);
+                renderMesh.name = "TrackBlockGrooveInsert";
+                List<int> insertTriangles = new List<int>(grooveTriangles);
+                insertTriangles.AddRange(insertExtraTriangles);
+                RemoveDegenerateTriangles(vertices, insertTriangles);
+                renderMesh.subMeshCount = 1;
+                renderMesh.SetTriangles(insertTriangles, 0);
+                renderMesh.RecalculateBounds();
+            }
+
+            meshFilter.sharedMesh = renderMesh;
             // A groove-only block (see GrooveOnly) is a planning-view
             // picture, never rolled on - and may well have no triangles at
             // all (e.g. still on its default flat profile), which PhysX
@@ -351,7 +370,9 @@ namespace MarbleOrchestra.Grid
 
                     AppendTopSurface(entryCrossSection, -HalfLength, flatShape, wallZ, vertices, mainTriangles, grooveTriangles, forceShoulderMaterial: true);
                     AppendTopSurface(grooveShape, wallZ, exitCrossSection, HalfLength, vertices, mainTriangles, grooveTriangles);
+                    int wallStart = mainTriangles.Count;
                     AppendInternalWall(flatShape, grooveShape, wallZ, vertices, mainTriangles, flip: true);
+                    insertExtraTriangles.AddRange(mainTriangles.GetRange(wallStart, mainTriangles.Count - wallStart));
                 }
                 else
                 {
@@ -361,7 +382,9 @@ namespace MarbleOrchestra.Grid
 
                     AppendTopSurface(entryCrossSection, -HalfLength, grooveShape, wallZ, vertices, mainTriangles, grooveTriangles);
                     AppendTopSurface(flatShape, wallZ, exitCrossSection, HalfLength, vertices, mainTriangles, grooveTriangles, forceShoulderMaterial: true);
+                    int wallStart = mainTriangles.Count;
                     AppendInternalWall(flatShape, grooveShape, wallZ, vertices, mainTriangles, flip: false);
+                    insertExtraTriangles.AddRange(mainTriangles.GetRange(wallStart, mainTriangles.Count - wallStart));
                 }
             }
             else
@@ -663,7 +686,7 @@ namespace MarbleOrchestra.Grid
             CacheComponents();
             if (material == null) return;
             Material groove = grooveMaterial != null ? grooveMaterial : material;
-            if (grooveOnly)
+            if (grooveOnly || grooveInsert)
             {
                 meshRenderer.sharedMaterials = new[] { flatShaded ? FlatShading.GetFlat(groove) : groove };
                 return;
@@ -675,6 +698,25 @@ namespace MarbleOrchestra.Grid
 
         private bool flatShaded;
         private bool grooveOnly;
+        private bool grooveInsert;
+
+        /// Renders only the groove itself - its surface, a closed end's
+        /// internal wall and the end walls below it - set into an authored
+        /// terrain that forms everything around it (terrain-first workflow,
+        /// ticket 0085: SeamlessTerrain cuts the matching hole). Unlike
+        /// GrooveOnly the block stays a full gameplay block: same geometry,
+        /// collider, traces and triggers; and the visual effects (see
+        /// BlockVisualEffectSystem) now act on the groove.
+        public bool GrooveInsert
+        {
+            get => grooveInsert;
+            set
+            {
+                if (grooveInsert == value) return;
+                grooveInsert = value;
+                Rebuild();
+            }
+        }
 
         /// Builds and renders only the rollable groove, no body - used by
         /// the planning view's cards (see TrackBlockSpawner.BuildCardBlock),
@@ -900,6 +942,13 @@ namespace MarbleOrchestra.Grid
                 vertices.Add(new Vector3(q.x, BottomY, q.z));
                 mainTriangles.Add(b); mainTriangles.Add(b + 1); mainTriangles.Add(b + 2);
                 mainTriangles.Add(b + 1); mainTriangles.Add(b + 3); mainTriangles.Add(b + 2);
+                if (rimLoopGroove[i] && insertExtraTriangles != null)
+                {
+                    // The wall below the groove's own cross-section (a
+                    // trigger drop's step): part of a groove insert.
+                    insertExtraTriangles.Add(b); insertExtraTriangles.Add(b + 1); insertExtraTriangles.Add(b + 2);
+                    insertExtraTriangles.Add(b + 1); insertExtraTriangles.Add(b + 3); insertExtraTriangles.Add(b + 2);
+                }
             }
         }
 

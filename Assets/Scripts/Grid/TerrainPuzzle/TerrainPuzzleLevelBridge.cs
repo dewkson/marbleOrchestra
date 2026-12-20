@@ -117,6 +117,41 @@ namespace MarbleOrchestra.Grid
             return true;
         }
 
+        /// Phase 5 of the terrain-first workflow (ticket 0085): cuts the
+        /// level's authored terrain into the puzzle's blocks
+        /// (AuthoredTerrainSlicer) with the CURRENT layout - which must be
+        /// the solved, original one - as the reference solution. `layout`
+        /// and `solver` must be the ones the terrain was authored with (the
+        /// Terrain tab's TrackLayout); the fallback start height is stored as
+        /// the puzzle's default so the validator chains the same heights.
+        public static bool GenerateFromAuthored(LevelData level, TrackLayout layout, float fallbackStartHeight, out string report)
+        {
+            TerrainPuzzleData puzzle = level.TerrainPuzzle;
+            TerrainAuthoringData data = level.TerrainAuthoring;
+            puzzle.Settings.defaultStartHeight = fallbackStartHeight;
+            TerrainPuzzleContext context = BuildContext(level);
+            TerrainCellPipe[] pipes = ReadPipes(level);
+
+            AuthoredTerrainSlicer.Result result = AuthoredTerrainSlicer.Slice(data, layout, context, pipes);
+            if (!result.Success)
+            {
+                report = result.Error;
+                return false;
+            }
+
+            float minTrackHeight = Mathf.Min(puzzle.Settings.minTrackHeight, result.LowestTrackLevel);
+            puzzle.Assign(level.Width, level.Height, result.Blocks, result.Placement, minTrackHeight);
+            puzzle.SetAuthoredSource(data.ComputeHeightsHash(), layout.Settings.NormalInclinationDegrees, layout.Settings.CellSize);
+
+            int onPath = 0;
+            foreach (TerrainBlockData block in result.Blocks)
+            {
+                if (block.OnOriginalPath) onPath++;
+            }
+            report = $"{result.Blocks.Count} Terrain-Blöcke aus dem modellierten Terrain geschnitten ({result.TrackCount} Strecke(n), {onPath} Blöcke auf der Strecke).";
+            return true;
+        }
+
         /// Why the stored terrain no longer matches the level's pipe layer,
         /// or null if it does (see TerrainPuzzleData.FindInconsistency).
         public static string FindInconsistency(LevelData level)

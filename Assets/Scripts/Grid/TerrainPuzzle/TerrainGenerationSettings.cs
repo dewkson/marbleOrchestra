@@ -12,47 +12,42 @@ namespace MarbleOrchestra.Grid
     [System.Serializable]
     public class TerrainGenerationSettings
     {
-        [Tooltip("Seed of all random decisions (drops, noise, river course). Same seed = same terrain.")]
+        [Tooltip("Startwert für alle Zufallsentscheidungen (Hügel, Flusslauf). Gleicher Wert = exakt dasselbe Gelände.")]
         public int seed = 1;
 
-        [Tooltip("Height samples per block edge (incl. both corners). Neighbouring blocks share their edge samples - that is why they fit seamlessly in the original.")]
+        [Tooltip("Höhenpunkte pro Blockkante (inklusive beider Ecken). Mehr = feinere Landschaft. Nachbarblöcke teilen sich ihre Kantenpunkte – deshalb passen sie im Original nahtlos zusammen.")]
         [Range(3, 33)] public int samplesPerEdge = 9;
 
-        [Header("Track Drops")]
-        [Tooltip("Height of one drop step (world units). A block's drop is a whole multiple of it, so blocks with the same drop are exactly interchangeable.")]
-        [Min(0.01f)] public float heightStep = 0.1f;
-        [Tooltip("Chance that a normal track block (not start/goal/trigger) gets a drop in the original.")]
-        [Range(0f, 1f)] public float dropChance = 0.35f;
-        [Tooltip("Maximum drop of a block, in steps.")]
-        [Range(1, 4)] public int maxDropSteps = 2;
-        [Tooltip("Lowest allowed groove height (world units). Drops that would take the track below it are not handed out; a player arrangement below it is invalid.")]
+        [Header("Strecke")]
+        [Tooltip("Tiefste erlaubte Rillenhöhe (Welteinheiten). Eine Anordnung des Spielers, deren Trigger-Fälle die Bahn tiefer führen, ist ungültig.")]
         public float minTrackHeight = 0.15f;
-        [Tooltip("Start height for cells without their own height / SubLevel height (matches TrackBlockSpawner.startHeight).")]
+        [Tooltip("Starthöhe für Felder ohne eigene Höhe bzw. SubLevel-Höhe (entspricht der Starthöhe des TrackBlockSpawners).")]
         public float defaultStartHeight = 1f;
 
-        [Header("Landscape")]
-        [Tooltip("Half width of the flat corridor around the groove (cells).")]
+        [Header("Landschaft")]
+        [Tooltip("Halbe Breite des flachen Streifens um die Rille (in Feldern). Größer = breiterer ebener Weg neben der Bahn.")]
         [Range(0.05f, 0.5f)] public float trackCorridorHalfWidth = 0.28f;
-        [Tooltip("Distance over which the terrain blends from the corridor into the open landscape (cells).")]
+        [Tooltip("Wie weit (in Feldern) das Gelände braucht, um vom flachen Streifen in die freie Landschaft überzugehen. Klein = steile Böschung, groß = sanfter Übergang.")]
         [Range(0.05f, 2f)] public float blendDistance = 0.5f;
-        [Tooltip("Strength of hills/hollows away from the track (world units).")]
+        [Tooltip("Wie hoch Hügel und wie tief Mulden abseits der Bahn werden (Welteinheiten). 0 = flach.")]
         [Min(0f)] public float noiseAmplitude = 0.35f;
-        [Tooltip("Size of the landforms: noise waves per cell.")]
+        [Tooltip("Wie dicht die Geländeformen liegen (Wellen pro Feld). Klein = wenige große, groß = viele kleine.")]
         [Min(0.01f)] public float noiseFrequency = 0.45f;
-        [Tooltip("Above this (normalized) noise value, terrain becomes mountain.")]
+        [Tooltip("Ab diesem Wert (0–1) wird eine Erhebung zum Berg. Kleiner = mehr Berge.")]
         [Range(0f, 1f)] public float mountainThreshold = 0.45f;
-        [Tooltip("Below this (negative, normalized) noise value, a lake forms.")]
+        [Tooltip("Unterhalb dieses Werts (0–1, nach unten gemessen) entsteht ein See. Kleiner = mehr Seen.")]
         [Range(0f, 1f)] public float lakeThreshold = 0.35f;
-        [Tooltip("Lowest allowed terrain point (world units) - the blocks stand on a shared ground plane at 0.")]
+        [Tooltip("Tiefster erlaubter Geländepunkt (Welteinheiten). Die Blöcke stehen auf einem gemeinsamen Boden bei 0.")]
         public float minTerrainHeight = 0.03f;
 
-        [Header("River")]
+        [Header("Fluss")]
+        [Tooltip("Ob ein Fluss durch die Landschaft läuft.")]
         public bool river = true;
-        [Tooltip("Half width of the river bed (cells).")]
+        [Tooltip("Halbe Breite des Flussbetts (in Feldern).")]
         [Range(0.05f, 1f)] public float riverWidth = 0.22f;
-        [Tooltip("Depth of the river bed (world units).")]
+        [Tooltip("Tiefe des Flussbetts (Welteinheiten).")]
         [Min(0f)] public float riverDepth = 0.2f;
-        [Tooltip("Amplitude of the river meanders (cells).")]
+        [Tooltip("Wie stark der Fluss Schleifen zieht (in Feldern). 0 = gerade.")]
         [Min(0f)] public float riverMeander = 0.8f;
 
         public int Resolution => Mathf.Clamp(samplesPerEdge, 3, 33);

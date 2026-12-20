@@ -24,7 +24,7 @@ namespace MarbleOrchestra.Grid
     /// Start/Goal/Trigger blocks never turn (see the isTurn check in
     /// BuildTrack).
     /// Height chaining (see 0039): each block gets a BlockType (Start/Goal/
-    /// Normal/Trigger - see ComputeBlockType) derived from its position in
+    /// Normal/Trigger - see TrackConstraintSolver.ComputeBlockType) derived from its position in
     /// the path and its CellContentDefinition. Start/Goal/Normal blocks
     /// ALWAYS connect at the exact same height as the previous block's own
     /// exit (no jump) - only a Trigger block (an ITriggerCellContent, e.g.
@@ -152,8 +152,7 @@ namespace MarbleOrchestra.Grid
             if (marbleController == null) marbleController = FindAnyObjectByType<MarbleController>();
 
             marbleRadius = marbleController != null ? marbleController.MarbleRadius3D : 0.1f;
-            if (grooveRadius <= 0f) grooveRadius = marbleRadius * 1.15f;
-            grooveRadius = Mathf.Min(grooveRadius, grid.CellSize * 0.5f); // leaves room for a non-negative shoulder, see SideWidth
+            grooveRadius = ResolveGrooveRadius(grooveRadius, marbleRadius, grid.CellSize);
 
             sharedMaterial = CreateMaterial(terrainColor);
             sharedGrooveMaterial = CreateMaterial(grooveColor);
@@ -463,18 +462,48 @@ namespace MarbleOrchestra.Grid
             return block.transform.TransformPoint(block.Trace.SampleLocal(f)) + Vector3.up * verticalOffset;
         }
 
-        /// Smallest FallHeight a Trigger block can actually be built with:
-        /// its entry half is sealed off and carries the pad bar on top
-        /// (see BuildTrack's profile choice and XylophoneBlockDecoration),
-        /// so the previous block's groove must end at least at that bar's
-        /// own top for the marble to land ON the pad instead of starting
-        /// inside solid geometry. Anything smaller (e.g. a content asset
-        /// left at 0) is raised to this, with a warning.
-        /// Without pads (showInstrumentPads off) there's nothing to clear -
-        /// the marble falls straight into the open groove - so any
-        /// FallHeight >= 0 is buildable.
-        private float MinTriggerFallHeight(InstrumentType instrument) =>
-            showInstrumentPads ? grooveRadius + InstrumentBlockDecoration.PadTopY(instrument, grooveRadius) : 0f;
+        /// This spawner's values as the track system's pure rules need them
+        /// (see TrackConstraintSolver) - grooveRadius already resolved in
+        /// Awake. Editor tools read the same fields off the scene's spawner.
+        public TrackSolverSettings SolverSettings => new TrackSolverSettings
+        {
+            CellSize = grid.CellSize,
+            GrooveRadius = grooveRadius,
+            NormalInclinationDegrees = normalInclinationDegrees,
+            MinBlockHeight = minBlockHeight,
+            ShowInstrumentPads = showInstrumentPads
+        };
+
+        /// The configured groove radius (<= 0: derived from the 3D marble
+        /// radius), clamped to at most half the cell so the shoulders keep a
+        /// non-negative width (see SideWidth).
+        public static float ResolveGrooveRadius(float configured, float marbleRadius3D, float cellSize)
+        {
+            float radius = configured > 0f ? configured : marbleRadius3D * 1.15f;
+            return Mathf.Min(radius, cellSize * 0.5f);
+        }
+
+        /// SolverSettings without Awake having run (edit mode, see the
+        /// Level Grid Editor's Terrain tab): resolves the groove radius and
+        /// finds grid and marble controller the same way Awake does.
+        public TrackSolverSettings ResolveSolverSettings()
+        {
+            PathGrid g = grid != null ? grid : FindAnyObjectByType<PathGrid>();
+            MarbleController m = marbleController != null ? marbleController : FindAnyObjectByType<MarbleController>();
+            float cellSize = g != null ? g.CellSize : 1.2f;
+            return new TrackSolverSettings
+            {
+                CellSize = cellSize,
+                GrooveRadius = ResolveGrooveRadius(grooveRadius, m != null ? m.MarbleRadius3D : 0.1f, cellSize),
+                NormalInclinationDegrees = normalInclinationDegrees,
+                MinBlockHeight = minBlockHeight,
+                ShowInstrumentPads = showInstrumentPads
+            };
+        }
+
+        /// Start height of a cell in no SubLevel and without override (see
+        /// ResolveStartHeight).
+        public float DefaultStartHeight => startHeight;
 
         /// Flat shoulder width to each side of the groove, derived so the
         /// block's total width (2*grooveRadius + 2*SideWidth) exactly
@@ -482,75 +511,6 @@ namespace MarbleOrchestra.Grid
         /// Non-negative because grooveRadius is clamped to at most half the
         /// cell size in Awake.
         private float SideWidth => grid.CellSize * 0.5f - grooveRadius;
-
-        /// Yaw faces this block's own outgoing path segment (incoming for
-        /// the last/Goal block, which has none) - always an exact grid
-        /// step, so always a multiple of 90°. Only used for blocks that
-        /// DON'T turn (see BuildTrack's isTurn check) - a turning Normal
-        /// block gets Yaw 0 instead, its curve built directly from the real
-        /// Input/Output directions (see TrackBlock.SetCurve/0040) rather
-        /// than a diagonal bisector through the corner.
-        private static float ComputeYawDegrees(IReadOnlyList<Vector2Int> path, int index)
-        {
-            Vector2Int from = index < path.Count - 1 ? path[index] : path[index - 1];
-            Vector2Int to = index < path.Count - 1 ? path[index + 1] : path[index];
-            Vector3 forward = new Vector3(to.x - from.x, 0f, to.y - from.y);
-            return Quaternion.LookRotation(forward, Vector3.up).eulerAngles.y;
-        }
-
-        /// What this block IS (see BlockType/0039): Start/Goal by position
-        /// in the path, Trigger for any cell whose content opts in via
-        /// ITriggerCellContent (SoundTriggerContent, XylophonePadContent,
-        /// and any future trigger content - no per-type special-casing
-        /// needed here), Normal otherwise.
-        private static BlockType ComputeBlockType(bool isStart, bool isGoal, ITriggerCellContent triggerContent)
-        {
-            if (isStart) return BlockType.Start;
-            if (isGoal) return BlockType.Goal;
-            if (triggerContent != null) return BlockType.Trigger;
-            return BlockType.Normal;
-        }
-
-        /// Direction the marble arrives from - the travel direction of the
-        /// incoming segment (path[index-1] -> path[index]). None at Start,
-        /// which has no incoming segment.
-        private static Direction ComputeInputDirection(IReadOnlyList<Vector2Int> path, int index)
-        {
-            if (index == 0) return Direction.None;
-            return DirectionFromDelta(path[index] - path[index - 1]);
-        }
-
-        /// Direction the marble leaves in - the travel direction of the
-        /// outgoing segment (path[index] -> path[index+1]). None at Goal,
-        /// which has no outgoing segment.
-        private static Direction ComputeOutputDirection(IReadOnlyList<Vector2Int> path, int index)
-        {
-            if (index == path.Count - 1) return Direction.None;
-            return DirectionFromDelta(path[index + 1] - path[index]);
-        }
-
-        private static Direction DirectionFromDelta(Vector2Int delta)
-        {
-            foreach (Direction dir in DirectionExtensions.All)
-                if (dir.ToGridOffset() == delta) return dir;
-            return Direction.None;
-        }
-
-        /// This block's own Tilt, in degrees. A straight Normal block
-        /// always gets a small constant downhill slope
-        /// (normalInclinationDegrees) so the marble keeps a gentle,
-        /// continuous pace even across a long flat-looking stretch - see
-        /// 0039 follow-up. Everything else stays flat: a turning Normal
-        /// block (a sloped curve is out of scope for now, see
-        /// TrackBlock.SetCurve/0040), Start/Goal, and a Trigger block -
-        /// the latter because its FallHeight is a REAL fall in the
-        /// marble's own trace now (see TriggerFallMarbleTrace/0041), so
-        /// its pad no longer ramps part of that height away.
-        private float ComputeSurfaceInclination(BlockType type, bool isTurn)
-        {
-            if (type == BlockType.Normal && !isTurn) return normalInclinationDegrees;
-            return 0f;
-        }
 
         /// The path the marble itself takes through this block (see
         /// IMarbleTrace/0038) - the one place each block variant's own
@@ -728,6 +688,31 @@ namespace MarbleOrchestra.Grid
                 if (!railBlocks.ContainsKey(cell)) terrainCells.Add(cell);
             }
 
+            // Authored terrain (terrain-first workflow, ticket 0085): the
+            // track blocks become landscape - only their groove stays
+            // visible, as an insert set into the terrain. Preview blocks
+            // stay whole blocks.
+            TerrainAuthoringData authored = AuthoredTerrain;
+            Dictionary<Vector2Int, TrackBlock> grooveInserts = new Dictionary<Vector2Int, TrackBlock>();
+            foreach (TrackInstance track in tracks)
+            {
+                for (int i = 0; i < track.Path.Count && i < track.Blocks.Count; i++)
+                {
+                    TrackBlock block = track.Blocks[i];
+                    if (block == null) continue;
+                    block.GrooveInsert = authored != null;
+                    // Moss clumps sit on the block's old shoulders, which
+                    // the landscape now replaces - they'd float or sink.
+                    foreach (Transform child in block.transform)
+                    {
+                        if (child.name == TerrainDecoration.ClumpName) child.gameObject.SetActive(authored == null);
+                    }
+                    if (authored == null) continue;
+                    grooveInserts[track.Path[i]] = block;
+                    terrainCells.Add(track.Path[i]);
+                }
+            }
+
             Dictionary<Vector2Int, float> cellHeights = new Dictionary<Vector2Int, float>(fillerHeights);
             foreach (KeyValuePair<Vector2Int, float> entry in trackHeights) cellHeights[entry.Key] = entry.Value;
 
@@ -744,13 +729,18 @@ namespace MarbleOrchestra.Grid
                 Height = grid.Height,
                 CellSize = grid.CellSize,
                 Resolution = seamlessTerrainResolution,
+                Authored = grid.Level.TerrainAuthoring, // used instead of the base field when it matches the grid (see SeamlessTerrain.Generate)
                 TerrainCells = terrainCells,
                 RailBlocks = railBlocks,
                 CellHeights = cellHeights,
                 Heightmap = grid.IsTerrainPuzzle ? grid.TryGetPlacedTerrainBlock : (SeamlessTerrain.HeightmapLookup)null,
                 HeightmapLift = grooveRadius,
                 MaterialFor = ResolveBlockMaterial,
-                FallbackHeight = startHeight
+                FallbackHeight = startHeight,
+                GrooveInserts = grooveInserts,
+                GrooveRadius = grooveRadius,
+                RailShoulderWidth = authored != null ? authored.Settings.railShoulderWidth : 0f,
+                AuthoredBlocks = authored != null && grid.IsTerrainPuzzle && grid.Level.TerrainPuzzle.FromAuthoredTerrain
             });
         }
 
@@ -870,7 +860,7 @@ namespace MarbleOrchestra.Grid
                 if (!chainedHeights.TryGetValue(parent, out float parentHeight)) continue; // parent outside this pass (shouldn't happen - BFS order guarantees it came first)
 
                 ITriggerCellContent triggerContent = grid.GetContent(coord) as ITriggerCellContent;
-                float fallHeight = triggerContent != null ? Mathf.Max(triggerContent.FallHeight, MinTriggerFallHeight(triggerContent.Instrument)) : 0f;
+                float fallHeight = TrackConstraintSolver.ResolveTriggerFall(triggerContent, SolverSettings);
                 chainedHeights[coord] = parentHeight - fallHeight;
             }
         }
@@ -1377,41 +1367,6 @@ namespace MarbleOrchestra.Grid
             return startHeight;
         }
 
-        /// Seamless Terrain on a terrain puzzle (see 0085/0088): the start
-        /// height the terrain was generated and evaluated with
-        /// (TerrainPuzzleContext.StartHeight), so the 3D chain matches the
-        /// evaluation and the terrain. Null otherwise - Blocks keeps the
-        /// regular start height.
-        private float? TerrainStartHeight(Vector2Int start)
-        {
-            if (!Seamless) return null;
-            TerrainPuzzleContext context = grid.TerrainContext;
-            if (context == null || !context.InBounds(start)) return null;
-            return context.StartHeight[context.Index(start)];
-        }
-
-        /// Seamless Terrain on a terrain puzzle (see 0085/0088): the slope
-        /// of the terrain block lying on `cell` along the marble's way
-        /// through it - its groove drop from the entry side to the exit side
-        /// (TerrainBlockData.TrackSideHeight) as a Tilt, replacing the
-        /// constant normalInclinationDegrees. A block without a drop stays
-        /// flat; curves tilt too (TrackBlock ramps a curve's Drop along its
-        /// arc). Only Normal blocks: the generator never gives Start/Goal/
-        /// Trigger blocks a drop. Null otherwise (Blocks, no terrain
-        /// puzzle, no terrain block on the cell) - the caller falls back to
-        /// the regular inclination.
-        private float? TerrainInclination(Vector2Int cell, BlockType type, Direction inputDir, Direction outputDir, float blockLength)
-        {
-            if (!Seamless || !grid.IsTerrainPuzzle || !grid.TryGetPlacedTerrainBlock(cell, out TerrainBlockData terrainBlock, out _)) return null;
-            if (type != BlockType.Normal || inputDir == Direction.None || outputDir == Direction.None) return 0f;
-            if (!terrainBlock.TryGetTrackDelta(inputDir.Opposite(), outputDir, out float rise)) return 0f;
-
-            // Uphill never reaches here: PathGrid drops such a track
-            // (ApplyTerrainPuzzle), so a built track only ever runs downhill.
-            float drop = Mathf.Max(0f, -rise);
-            return Mathf.Atan2(drop, blockLength) * Mathf.Rad2Deg;
-        }
-
         private TrackInstance BuildTrack(IReadOnlyList<Vector2Int> path)
         {
             Vector2Int start = path[0];
@@ -1430,7 +1385,11 @@ namespace MarbleOrchestra.Grid
             // bounce-landing distance past its own center in CreateTrace.
             float railExtension = Mathf.Min(grooveRadius * 1.5f, blockSize.y * 0.5f * 0.6f);
 
-            float runningExitY = TerrainStartHeight(start) ?? ResolveStartHeight(start); // world/spawner-local Y of the groove floor the next block's entry must match, unless it's a Trigger block
+            // Heights, slopes, falls and orientation come from the track
+            // system's pure rules (see TrackConstraintSolver) - this only
+            // builds what they say.
+            List<TrackBlockSolution> solution = TrackConstraintSolver.SolvePath(path, ResolveStartHeight(start),
+                c => grid.GetContent(c) as ITriggerCellContent, SolverSettings);
 
             for (int i = 0; i < path.Count; i++)
             {
@@ -1438,32 +1397,15 @@ namespace MarbleOrchestra.Grid
                 TrackBlock block = Instantiate(trackBlockPrefab, root.transform);
                 block.name = $"Block_{i:00}_{cell.x}_{cell.y}";
 
-                bool isStart = i == 0;
-                bool isGoal = i == path.Count - 1;
+                TrackBlockSolution solved = solution[i];
+                bool isStart = solved.Type == BlockType.Start;
+                bool isGoal = solved.Type == BlockType.Goal;
                 CellContentDefinition content = grid.GetContent(cell);
-                ITriggerCellContent triggerContent = content as ITriggerCellContent;
 
-                BlockType type = ComputeBlockType(isStart, isGoal, triggerContent);
-                Direction inputDir = ComputeInputDirection(path, i);
-                Direction outputDir = ComputeOutputDirection(path, i);
-
-                // A curved groove (see 0040) only ever makes sense for a
-                // block with a plain, uncapped, through-rolling groove -
-                // Normal and, since 0052's follow-up, Trigger (its rail
-                // now runs the full block under the
-                // XylophoneBlockDecoration pad, so a Trigger cell where
-                // the path actually turns must show that turn too,
-                // instead of a straight pipe facing the wrong way).
-                // Start/Goal are excluded: their entry/exit half is always
-                // capped (IClosedEndBlockProfile), which never turns (see
-                // TrackBlock.SetCurve's remarks). Straight-through means
-                // InputDirection == OutputDirection (the marble keeps
-                // travelling the same way, e.g. Up->Up) - NOT Opposite()
-                // (that would be a 180° reversal, which doesn't occur on a
-                // valid grid path in the first place).
-                bool isTurn = (type == BlockType.Normal || type == BlockType.Trigger)
-                    && inputDir != Direction.None && outputDir != Direction.None
-                    && inputDir != outputDir;
+                BlockType type = solved.Type;
+                Direction inputDir = solved.InputDirection;
+                Direction outputDir = solved.OutputDirection;
+                bool isTurn = solved.IsTurn;
 
                 // Trigger uses the same plain, uncapped groove as Normal
                 // (see 0052): its rail runs the full block length, under
@@ -1475,48 +1417,21 @@ namespace MarbleOrchestra.Grid
                     : type == BlockType.Goal ? new ClosedEndGrooveBlockProfile(grooveRadius, SideWidth, grooveArcSegments, closedAtEntry: false, railExtension)
                     : new GrooveBlockProfile(grooveRadius, SideWidth, grooveArcSegments);
 
-                float requestedFallHeight = type == BlockType.Trigger ? triggerContent.FallHeight : 0f;
-                InstrumentType instrument = type == BlockType.Trigger ? triggerContent.Instrument : InstrumentType.Xylophone;
-                float minFallHeight = MinTriggerFallHeight(instrument);
-                float fallHeight = type == BlockType.Trigger ? Mathf.Max(requestedFallHeight, minFallHeight) : 0f;
+                InstrumentType instrument = solved.Instrument;
+                float fallHeight = solved.FallHeight;
+                float inclinationDegrees = solved.InclinationDegrees;
+                float height = solved.Height;
+                float actualEntryY = solved.EntryY;
+                float effectiveFallHeight = solved.EffectiveFallHeight;
 
-                if (fallHeight > requestedFallHeight + 1e-4f)
+                if (solved.FallRaisedToMinimum)
                 {
-                    Debug.LogWarning($"TrackBlockSpawner: Trigger-Inhalt an {cell} hat FallHeight {requestedFallHeight:0.###}, das Minimum ist {minFallHeight:0.###} (sonst endet die Rille des Vorgaengers unterhalb der Pad-Leiste, auf die die Kugel fallen soll) - es wird mit dem Minimum gebaut.");
+                    Debug.LogWarning($"TrackBlockSpawner: Trigger-Inhalt an {cell} hat FallHeight {solved.RequestedFallHeight:0.###}, das Minimum ist {fallHeight:0.###} (sonst endet die Rille des Vorgaengers unterhalb der Pad-Leiste, auf die die Kugel fallen soll) - es wird mit dem Minimum gebaut.");
                 }
 
-                float entryY = runningExitY - fallHeight; // Start/Goal/Normal: fallHeight is always 0 -> perfectly height-matched to the previous block's exit
-                float inclinationDegrees = TerrainInclination(cell, type, inputDir, outputDir, blockSize.y) ?? ComputeSurfaceInclination(type, isTurn);
-                float drop = blockSize.y * Mathf.Tan(inclinationDegrees * Mathf.Deg2Rad);
-                float halfDrop = drop * 0.5f;
-
-                // Solve this block's own Height (body thickness) so that its
-                // EntryPointLocal (== profile.EntryPoint + halfDrop, see
-                // TrackBlock) lands exactly at entryY WHILE its bottom stays
-                // at the shared floor (local Y 0, same for every block, per
-                // an earlier ticket's explicit requirement) - i.e. position
-                // and Height are set to the SAME value on purpose: since
-                // TrackBlock.BottomY is -height in the block's own local
-                // space, a transform.localPosition.y of exactly `height`
-                // always puts the world-space bottom at 0, regardless of
-                // how tall/short this particular block ends up being.
-                float localEntryY = profile.EntryPoint(blockSize).y + halfDrop;
-                float height = Mathf.Max(entryY - localEntryY, minBlockHeight);
-
-                // Where this block's entry REALLY ended up: identical to
-                // entryY, unless minBlockHeight had to clamp the body
-                // thickness (a long chain of falls, or one deeper than the
-                // track's own startHeight, can ask for a negative one).
-                // Everything downstream - the next block's entry, and this
-                // block's own marble trace - chains off the height that
-                // actually got built rather than the one that was asked
-                // for, so a clamp can't tear the marble's path open.
-                float actualEntryY = height + localEntryY;
-                float effectiveFallHeight = Mathf.Max(runningExitY - actualEntryY, 0f);
-
-                if (actualEntryY > entryY + 1e-4f)
+                if (solved.HeightClamped)
                 {
-                    Debug.LogWarning($"TrackBlockSpawner: Block {i} bei {cell} muesste auf Hoehe {entryY:0.###} liegen, kann aber wegen minBlockHeight nur auf {actualEntryY:0.###} - die Summe der FallHeights hat die Bodenebene erreicht. startHeight erhoehen oder FallHeight der Trigger-Inhalte senken.");
+                    Debug.LogWarning($"TrackBlockSpawner: Block {i} bei {cell} muesste auf Hoehe {solved.RequestedEntryY:0.###} liegen, kann aber wegen minBlockHeight nur auf {actualEntryY:0.###} - die Summe der FallHeights hat die Bodenebene erreicht. startHeight erhoehen oder FallHeight der Trigger-Inhalte senken.");
                 }
 
                 Vector3 cellPos = grid.CellToLocalPosition(cell);
@@ -1539,7 +1454,7 @@ namespace MarbleOrchestra.Grid
                 else
                 {
                     block.ClearCurve();
-                    block.YawDegrees = ComputeYawDegrees(path, i);
+                    block.YawDegrees = solved.YawDegrees;
                 }
 
                 block.TiltDegrees = inclinationDegrees;
@@ -1593,7 +1508,6 @@ namespace MarbleOrchestra.Grid
                 }
 
                 blocks.Add(block);
-                runningExitY = actualEntryY - drop; // baseline the next block's entry must match, unless it's a Trigger block
             }
 
             return new TrackInstance { Path = path, Root = root.transform, Blocks = blocks };
@@ -1881,7 +1795,21 @@ namespace MarbleOrchestra.Grid
         private Material ResolveGrooveMaterial(Vector2Int cell)
         {
             Material custom = grid.GetBlockSettings(cell)?.GrooveMaterial;
-            return custom != null ? custom : sharedGrooveMaterial;
+            if (custom != null) return custom;
+            Material authored = AuthoredTerrain?.Settings.grooveMaterial; // e.g. stone (ticket 0085)
+            return authored != null ? authored : sharedGrooveMaterial;
+        }
+
+        /// The level's authored terrain (ticket 0085) when it is in use:
+        /// Seamless Terrain and generated for this grid's size - else null.
+        private TerrainAuthoringData AuthoredTerrain
+        {
+            get
+            {
+                if (!Seamless) return null;
+                TerrainAuthoringData data = grid.Level.TerrainAuthoring;
+                return data != null && data.Matches(grid.Width, grid.Height) ? data : null;
+            }
         }
 
         /// Rounded top edges of every block (Visuals tab, see 0074) - 0
