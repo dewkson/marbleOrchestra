@@ -170,6 +170,22 @@ namespace MarbleOrchestra.Grid.Editor
             SceneView.RepaintAll();
         }
 
+        /// Redraws one feature (added, moved, rotated) - cheap, for the tools.
+        public void RefreshFeature(TerrainFeatureInstance instance)
+        {
+            if (features == null) return;
+            features.Refresh(instance);
+        }
+
+        /// Removes one feature's object (the feature was erased).
+        public void RemoveFeatureView(int id)
+        {
+            if (features != null) features.Remove(id);
+        }
+
+        /// The terrain asset shown right now (null when hidden).
+        public TerrainAuthoringData ShownData => IsVisible ? shownData : null;
+
         private void BuildFeatures()
         {
             if (!showFeatures || shownData == null)

@@ -21,7 +21,7 @@ MonoBehaviour:
   scaleRange: {x: 0.85, y: 1.15}
   randomYaw: 1
   placement:
-    maxSlopeDegrees: 35
+    maxSlopeDegrees: 63.1
     minSpacing: 0.12
     alignToSurface: 0
     surfaceOffset: -0.01

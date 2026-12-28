@@ -41,4 +41,8 @@ Jede Phase endet mit einem Review durch den User. Das Track-System bleibt unver�
 - 2026-12-28: Entscheidungen: Feature-Daten im TerrainAuthoringData-Asset (A), Definitionen als direkte Asset-Referenz.
 - 2026-12-28: Phase 1 umgesetzt (TerrainFeatureDefinition/-Instance/-Layer/-Space, ITerrainFeatureSurface +
   AuthoredFeatureSurface, TerrainFeatureRenderer/-View/-Placeholder, Abschnitt „Features (Test)“ im Terrain-Reiter,
-  TerrainFeatureTests). Wartet auf Review 1.
+  TerrainFeatureTests). Review 1 bestanden (Tests grün).
+- 2026-12-28: Phase 2 umgesetzt: Werkzeuge Einzeln/Malen/Radieren in der 3D-Vorschau (TerrainFeatureTool,
+  TerrainFeaturePanel), Regeln in TerrainFeaturePlacement (Hang, Schienenkorridor, Mindestabstand, Dichte),
+  TerrainFeatureSpatialIndex, TerrainFeatureCorridor, TerrainFeatureRaycast, „Regeln prüfen“ nach Modellieren/
+  Neu erzeugen, TerrainFeaturePlacementTests. Wartet auf Review 2.
