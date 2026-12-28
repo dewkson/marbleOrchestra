@@ -663,21 +663,8 @@ MonoBehaviour:
   terrainPuzzle:
     enabled: 1
     settings:
-      seed: 1
-      samplesPerEdge: 9
       minTrackHeight: 0.15
       defaultStartHeight: 4
-      trackCorridorHalfWidth: 0.28
-      blendDistance: 0.5
-      noiseAmplitude: 0.35
-      noiseFrequency: 0.45
-      mountainThreshold: 0.45
-      lakeThreshold: 0.35
-      minTerrainHeight: 0.03
-      river: 1
-      riverWidth: 0.22
-      riverDepth: 0.2
-      riverMeander: 0.8
     generatedWidth: 4
     generatedHeight: 4
     blocks:

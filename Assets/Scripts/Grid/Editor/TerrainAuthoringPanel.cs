@@ -44,6 +44,15 @@ namespace MarbleOrchestra.Grid.Editor
         private string report;
         private MessageType reportType = MessageType.Info;
 
+        // Features (ticket 0090, Phase 1 test section).
+        private const string FeatureDefinitionPref = "MarbleOrchestra.TerrainFeatures.Definition";
+        private const string ExampleFolder = "Assets/Levels/Terrain Features";
+        private TerrainFeatureDefinition featureDefinition;
+        private bool featureDefinitionLoaded;
+        private Vector2Int featureCell;
+        private Vector2 featureLocal;
+        private readonly List<TerrainFeatureInstance> cellFeatures = new List<TerrainFeatureInstance>();
+
         /// Editor window enabled (also after a script reload).
         public void Enable()
         {
@@ -151,12 +160,151 @@ namespace MarbleOrchestra.Grid.Editor
             }
 
             EditorGUILayout.Space();
+            DrawFeatures(level, data, context, layout);
+
+            EditorGUILayout.Space();
             DrawCut(level, data, context, layout);
 
             EditorGUILayout.Space();
             DrawBlocks(level, data, context, layout);
 
             if (!string.IsNullOrEmpty(report)) EditorGUILayout.HelpBox(report, reportType);
+        }
+
+        /// Ticket 0090, Phase 1: the feature layer of the terrain asset -
+        /// a small test section (set one feature in a chosen cell, list a
+        /// cell's features, remove all). The real placement tools follow in
+        /// Phase 2.
+        private void DrawFeatures(LevelData level, TerrainAuthoringData data, TerrainAuthoringContext context, TrackLayout layout)
+        {
+            EditorGUILayout.LabelField("Features (Test)", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Bäume, Büsche, Felsen usw. sind eine eigene Ebene über dem Gelände: Sie merken sich ihr Feld und ihre Lage darin, die Höhe kommt immer aus dem aktuellen Gelände. Modellieren oder neu erzeugen löscht sie nicht.", EditorStyles.wordWrappedMiniLabel);
+
+            TerrainFeatureLayer layer = data.Features;
+            TerrainFeatureSpace space = TerrainFeatureSpace.From(data);
+            int outside = data.HasTerrain ? layer.CountOutside(space) : 0;
+            EditorGUILayout.LabelField($"{layer.Count} Feature(s) im Terrain-Asset · nächste ID {layer.NextId}" + (outside > 0 ? $" · {outside} außerhalb des Rasters (werden nicht gezeigt)" : ""), EditorStyles.miniLabel);
+
+            if (!featureDefinitionLoaded)
+            {
+                featureDefinitionLoaded = true;
+                string path = AssetDatabase.GUIDToAssetPath(EditorPrefs.GetString(FeatureDefinitionPref, ""));
+                if (!string.IsNullOrEmpty(path)) featureDefinition = AssetDatabase.LoadAssetAtPath<TerrainFeatureDefinition>(path);
+            }
+
+            EditorGUILayout.BeginHorizontal();
+            TerrainFeatureDefinition chosen = (TerrainFeatureDefinition)EditorGUILayout.ObjectField(new GUIContent("Feature-Typ",
+                "Welche Art Feature gesetzt wird (eine Feature-Definition, z. B. Kiefer). Ohne Prefab erscheint ein einfacher Platzhalter."), featureDefinition, typeof(TerrainFeatureDefinition), false);
+            if (GUILayout.Button(new GUIContent("Beispiele anlegen", $"Legt die Definitionen Kiefer, Busch und Fels (mit Platzhaltern) in „{ExampleFolder}“ an, falls sie fehlen, und wählt die Kiefer aus."), GUILayout.Width(120)))
+                chosen = CreateExampleDefinitions();
+            EditorGUILayout.EndHorizontal();
+            if (chosen != featureDefinition)
+            {
+                featureDefinition = chosen;
+                EditorPrefs.SetString(FeatureDefinitionPref, chosen != null ? AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(chosen)) : "");
+            }
+
+            using (new EditorGUI.DisabledScope(!data.HasTerrain || sculpt.IsActive))
+            {
+                float labelWidth = EditorGUIUtility.labelWidth;
+                EditorGUIUtility.labelWidth = 150f;
+                featureCell = EditorGUILayout.Vector2IntField(new GUIContent("Feld",
+                    "Das Feld (Spalte x, Zeile y, unten links = 0,0), in das das Test-Feature kommt und dessen Features unten aufgelistet werden."), featureCell);
+                featureCell = new Vector2Int(Mathf.Clamp(featureCell.x, 0, Mathf.Max(0, data.CellsX - 1)), Mathf.Clamp(featureCell.y, 0, Mathf.Max(0, data.CellsY - 1)));
+                featureLocal = EditorGUILayout.Vector2Field(new GUIContent("Lage im Feld",
+                    $"Verschiebung von der Feldmitte (Welteinheiten, X nach rechts, Y nach oben). Erlaubt: ±{space.HalfCell:0.##} – größere Werte werden auf den Feldrand begrenzt."), featureLocal);
+                featureLocal = space.ClampLocal(featureLocal);
+                EditorGUIUtility.labelWidth = labelWidth;
+
+                EditorGUILayout.BeginHorizontal();
+                using (new EditorGUI.DisabledScope(featureDefinition == null || featureDefinition.Kind != TerrainFeatureKind.Local))
+                {
+                    if (GUILayout.Button(new GUIContent("Test-Feature setzen", "Setzt ein Feature des gewählten Typs an die angegebene Stelle – mit zufälliger Drehung/Größe aus der Definition. Rückgängig ist möglich.")))
+                        AddTestFeature(level, data, context, layout);
+                }
+                using (new EditorGUI.DisabledScope(layer.Count == 0))
+                {
+                    if (GUILayout.Button(new GUIContent("Alle Features entfernen", "Löscht alle Features aus dem Terrain-Asset. Das Gelände bleibt unverändert. Rückgängig ist möglich."))
+                        && EditorUtility.DisplayDialog("Features entfernen", $"Alle {layer.Count} Features aus dem Terrain-Asset löschen?", "Entfernen", "Abbrechen"))
+                    {
+                        Undo.RecordObject(data, "Features entfernen");
+                        layer.Clear();
+                        SaveFeatures(data, $"Alle Features entfernt.");
+                    }
+                }
+                EditorGUILayout.EndHorizontal();
+            }
+
+            bool showFeatures = EditorGUILayout.ToggleLeft(new GUIContent("Features in der 3D-Vorschau zeigen", "Blendet die Features in der 3D-Vorschau ein oder aus. Ändert nichts an den Daten."), preview.ShowFeatures);
+            if (showFeatures != preview.ShowFeatures) preview.ShowFeatures = showFeatures;
+
+            layer.GetInCell(featureCell, cellFeatures);
+            if (cellFeatures.Count > 0)
+            {
+                EditorGUILayout.LabelField($"Features in Feld ({featureCell.x}, {featureCell.y}):", EditorStyles.miniBoldLabel);
+                foreach (TerrainFeatureInstance instance in cellFeatures)
+                {
+                    EditorGUILayout.BeginHorizontal();
+                    float yaw = instance.Rotation.eulerAngles.y;
+                    EditorGUILayout.LabelField($"#{instance.Id}  {instance.FeatureTypeId}  Lage ({instance.LocalPosition.x:0.00}, {instance.LocalPosition.y:0.00})  Drehung {yaw:0}°  Größe {instance.Scale.x:0.00}", EditorStyles.miniLabel);
+                    if (GUILayout.Button(new GUIContent("x", "Dieses Feature entfernen."), EditorStyles.miniButton, GUILayout.Width(22)))
+                    {
+                        Undo.RecordObject(data, "Feature entfernen");
+                        layer.Remove(instance.Id);
+                        SaveFeatures(data, $"Feature #{instance.Id} entfernt.");
+                        GUIUtility.ExitGUI();
+                    }
+                    EditorGUILayout.EndHorizontal();
+                }
+            }
+        }
+
+        private void AddTestFeature(LevelData level, TerrainAuthoringData data, TerrainAuthoringContext context, TrackLayout layout)
+        {
+            Undo.RecordObject(data, "Feature setzen");
+            TerrainFeatureInstance instance = data.Features.AddAt(featureDefinition, featureCell, featureLocal);
+            System.Random random = new System.Random(instance.Seed);
+            float yaw = featureDefinition.RandomYaw ? (float)random.NextDouble() * 360f : 0f;
+            float size = Mathf.Lerp(featureDefinition.MinScale, featureDefinition.MaxScale, (float)random.NextDouble());
+            instance.Rotation = Quaternion.Euler(0f, yaw, 0f);
+            instance.Scale = Vector3.one * size;
+            SaveFeatures(data, $"Feature #{instance.Id} ({featureDefinition.DisplayName}) in Feld ({featureCell.x}, {featureCell.y}) gesetzt.");
+            if (!preview.IsVisible) ShowPreview(level, data, context, layout);
+        }
+
+        private void SaveFeatures(TerrainAuthoringData data, string message)
+        {
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssetIfDirty(data);
+            preview.RefreshFeatures();
+            report = message;
+            reportType = MessageType.Info;
+        }
+
+        /// Kiefer, Busch and Fels with placeholder shapes - created once in
+        /// ExampleFolder, reused afterwards. Returns the pine.
+        private static TerrainFeatureDefinition CreateExampleDefinitions()
+        {
+            if (!AssetDatabase.IsValidFolder(ExampleFolder))
+                AssetDatabase.CreateFolder(Path.GetDirectoryName(ExampleFolder).Replace('\\', '/'), Path.GetFileName(ExampleFolder));
+
+            TerrainFeatureDefinition Example(string file, string typeId, string label, TerrainFeaturePlaceholderShape shape, Color color, float align)
+            {
+                string path = $"{ExampleFolder}/{file}.asset";
+                TerrainFeatureDefinition existing = AssetDatabase.LoadAssetAtPath<TerrainFeatureDefinition>(path);
+                if (existing != null) return existing;
+                TerrainFeatureDefinition definition = ScriptableObject.CreateInstance<TerrainFeatureDefinition>();
+                definition.Configure(typeId, label, TerrainFeatureKind.Local, shape, color);
+                definition.Placement.alignToSurface = align;
+                AssetDatabase.CreateAsset(definition, path);
+                return definition;
+            }
+
+            TerrainFeatureDefinition pine = Example("Kiefer", "pine_tree", "Kiefer", TerrainFeaturePlaceholderShape.Tree, new Color(0.18f, 0.40f, 0.20f), 0f);
+            Example("Busch", "bush", "Busch", TerrainFeaturePlaceholderShape.Bush, new Color(0.35f, 0.55f, 0.22f), 0.5f);
+            Example("Fels", "rock", "Fels", TerrainFeaturePlaceholderShape.Rock, new Color(0.52f, 0.50f, 0.48f), 1f);
+            AssetDatabase.SaveAssets();
+            return pine;
         }
 
         /// Phase 4: how the terrain will be cut into blocks (TerrainCut).

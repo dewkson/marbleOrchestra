@@ -77,6 +77,7 @@ namespace MarbleOrchestra.Grid
         [SerializeField, HideInInspector] private float cellSize;
         [SerializeField, HideInInspector] private string trackFingerprint;
         [SerializeField, HideInInspector] private float[] heights = new float[0];
+        [SerializeField, HideInInspector] private TerrainFeatureLayer features = new TerrainFeatureLayer(); // ticket 0090: trees, rocks, ... - a separate layer, untouched by (re)generating or sculpting the heights
 
         public BaseTerrainSettings Settings => settings ?? (settings = new BaseTerrainSettings());
         public int CellsX => cellsX;
@@ -87,6 +88,11 @@ namespace MarbleOrchestra.Grid
         public int SamplesX => cellsX * stepsPerCell + 1;
         public int SamplesY => cellsY * stepsPerCell + 1;
         public float[] Heights => heights;
+
+        /// The placed features of this landscape (ticket 0090). Kept when
+        /// the base terrain is regenerated or sculpted - they follow the
+        /// new surface when drawn.
+        public TerrainFeatureLayer Features => features ?? (features = new TerrainFeatureLayer());
 
         public bool HasTerrain => stepsPerCell > 0 && heights != null && heights.Length == SamplesX * SamplesY && heights.Length > 1;
 
@@ -99,6 +105,34 @@ namespace MarbleOrchestra.Grid
         /// Spawner-local X/Z of a sample point.
         public Vector2 SamplePosition(int vx, int vy) =>
             new Vector2((vx / (float)stepsPerCell - 0.5f) * cellSize, (vy / (float)stepsPerCell - 0.5f) * cellSize);
+
+        /// Terrain height (spawner-local Y) at a spawner-local X/Z point -
+        /// bilinear between the four surrounding samples, clamped to the
+        /// terrain's border. Exact at the samples themselves.
+        public float SampleHeight(Vector2 position)
+        {
+            if (!HasTerrain) return 0f;
+            float fx = Mathf.Clamp((position.x / cellSize + 0.5f) * stepsPerCell, 0f, SamplesX - 1);
+            float fy = Mathf.Clamp((position.y / cellSize + 0.5f) * stepsPerCell, 0f, SamplesY - 1);
+            int x0 = Mathf.Min((int)fx, SamplesX - 2);
+            int y0 = Mathf.Min((int)fy, SamplesY - 2);
+            float tx = fx - x0;
+            float ty = fy - y0;
+            float bottom = Mathf.Lerp(GetHeight(x0, y0), GetHeight(x0 + 1, y0), tx);
+            float top = Mathf.Lerp(GetHeight(x0, y0 + 1), GetHeight(x0 + 1, y0 + 1), tx);
+            return Mathf.Lerp(bottom, top, ty);
+        }
+
+        /// Surface normal (spawner-local) at a spawner-local X/Z point, from
+        /// the height differences one sample spacing around it.
+        public Vector3 SampleNormal(Vector2 position)
+        {
+            if (!HasTerrain) return Vector3.up;
+            float d = cellSize / stepsPerCell;
+            float dx = SampleHeight(position + new Vector2(d, 0f)) - SampleHeight(position - new Vector2(d, 0f));
+            float dy = SampleHeight(position + new Vector2(0f, d)) - SampleHeight(position - new Vector2(0f, d));
+            return new Vector3(-dx, 2f * d, -dy).normalized;
+        }
 
         public void Assign(int width, int height, int steps, float newCellSize, float[] newHeights, string fingerprint)
         {
@@ -132,6 +166,11 @@ namespace MarbleOrchestra.Grid
             if (newHeights == null || newHeights.Length != SamplesX * SamplesY) throw new System.ArgumentException("Heights do not match the terrain's lattice.");
             heights = newHeights;
         }
+
+        /// Removes the heights; the features stay (TerrainFeatureLayer.Clear
+        /// removes those).
+        // Keeps feature ids unique after manual edits of the asset (see TerrainFeatureLayer.Repair).
+        private void OnValidate() => Features.Repair();
 
         public void Clear()
         {

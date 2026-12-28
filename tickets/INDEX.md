@@ -21,6 +21,7 @@ Priorität (Critical → High → Medium → Low) sortiert.
 | 0086 | Godmode und Lösungsfindung für Terrain-Levels | Task | 🟡 Medium | 🟡 In Progress | Tooling | 2026-12-18 |
 | 0087 | Musiksynchrone Terrain-Effekte (TerrainVisualEventController) | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-18 |
 | 0089 | Level-Editor-Tabs auf Deutsch übersetzen | Task | 🟡 Medium | ⚪ Open | Level Editor | 2026-12-20 |
+| 0090 | Terrain Feature System (Gesamtticket, 5 Phasen) | Feature | 🟡 Medium | 🟡 In Progress | Level Editor | 2026-12-28 |
 | 0033 | Licht und Schatten optimieren | Idea | 🔵 Low | ⚪ Open | Other | 2026-09-04 |
 | 0036 | Instrumentenreaktionen in 3D mit Partikeleffekt anreichern | Feature | 🔵 Low | ⚪ Open | Gameplay | 2026-09-04 |
 | 0037 | Sound für Murmel-Bewegung einbinden | Feature | 🔵 Low | ⚪ Open | Audio | 2026-09-04 |
@@ -117,3 +118,4 @@ Priorität (Critical → High → Medium → Low) sortiert.
 | 0087 | Musiksynchrone Terrain-Effekte (TerrainVisualEventController) | Feature | 🟡 Medium | ⚪ Open | Gameplay | 2026-12-18 |
 | 0088 | Umschalter im Level-Editor - Trackblöcke mit Kanten / nahtloses Terrain | Feature | 🟠 High | 🟡 In Progress | Gameplay | 2026-12-18 |
 | 0089 | Level-Editor-Tabs auf Deutsch übersetzen | Task | 🟡 Medium | ⚪ Open | Level Editor | 2026-12-20 |
+| 0090 | Terrain Feature System (Gesamtticket, 5 Phasen) | Feature | 🟡 Medium | 🟡 In Progress | Level Editor | 2026-12-28 |

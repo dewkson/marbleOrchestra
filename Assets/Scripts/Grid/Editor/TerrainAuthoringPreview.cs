@@ -49,6 +49,10 @@ namespace MarbleOrchestra.Grid.Editor
         private TrackLayout shownLayout;
         private TerrainAuthoringContext shownContext;
 
+        // Terrain features (ticket 0090), drawn from the data on the preview.
+        private TerrainFeatureRenderer features;
+        private bool showFeatures = true;
+
         public bool ShowCutLines;
         public bool ShowCellInfo;
         public float CutGap { get; private set; }
@@ -110,6 +114,7 @@ namespace MarbleOrchestra.Grid.Editor
             root.AddComponent<MeshRenderer>().sharedMaterials = new[] { material, railMaterial, groove };
 
             BuildCenterlines(layout);
+            BuildFeatures();
 
             SceneView.duringSceneGui -= OnSceneGUI;
             SceneView.duringSceneGui += OnSceneGUI;
@@ -129,6 +134,7 @@ namespace MarbleOrchestra.Grid.Editor
             if (railMaterial != null) Object.DestroyImmediate(railMaterial);
             if (grooveFallback != null) Object.DestroyImmediate(grooveFallback);
             root = null;
+            features = null; // a child of root
             mesh = null;
             texture = null;
             material = null;
@@ -139,6 +145,41 @@ namespace MarbleOrchestra.Grid.Editor
             stepLines.Clear();
             cellLabels.Clear();
             SceneView.RepaintAll();
+        }
+
+        /// Features on/off in the preview (ticket 0090).
+        public bool ShowFeatures
+        {
+            get => showFeatures;
+            set
+            {
+                if (showFeatures == value) return;
+                showFeatures = value;
+                RefreshFeatures();
+            }
+        }
+
+        public int FeatureViewCount => features != null ? features.ViewCount : 0;
+
+        /// Redraws the features from the shown terrain's data - after they
+        /// were added or removed, without rebuilding the terrain mesh.
+        public void RefreshFeatures()
+        {
+            if (!IsVisible) return;
+            BuildFeatures();
+            SceneView.RepaintAll();
+        }
+
+        private void BuildFeatures()
+        {
+            if (!showFeatures || shownData == null)
+            {
+                if (features != null) Object.DestroyImmediate(features.gameObject);
+                features = null;
+                return;
+            }
+            if (features == null) features = TerrainFeatureRenderer.Create(root.transform, HideFlags.DontSave);
+            features.Rebuild(shownData.Features, new AuthoredFeatureSurface(shownData) { CellGap = CutGap });
         }
 
         /// Points the Scene view at the preview.
