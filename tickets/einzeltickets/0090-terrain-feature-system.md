@@ -3,7 +3,7 @@ id: 0090
 title: Terrain Feature System (Gesamtticket, 5 Phasen)
 type: Feature
 priority: Medium
-status: In Progress
+status: Done
 area: Level Editor
 created: 2026-12-28
 ---
@@ -73,4 +73,7 @@ Jede Phase endet mit einem Review durch den User. Das Track-System bleibt unver�
   dem Schneiden, Stern-3-Hinweis in PuzzleValidator; TerrainRiverBed (Bett-Band, Definition: showBed/bedColor/bedMaterial);
   TerrainFeatureEffect + TerrainFeatureEvents (NotePlayed aus BlockTrigger.AnyFired), Beispiele TerrainWaterFlowEffect und
   TerrainNoteSwayEffect („Beispiele anlegen“ legt sie an und hängt sie an Fluss/Kiefer/Busch). Tests in TerrainBlockFeatureTests.
-  Wartet auf Review 5.
+  Review 5 bestanden (2026-12-30).
+- 2026-12-30 Nachbesserung „Wippen bei Musik“: kräftiger (16°, Ausschlag beginnt voll, sqrt-Abfall mit der
+  Entfernung), Squash-and-Stretch-Hüpfer und kurzer Farbblitz (flashColor/flashStrength, Farbe wird danach
+  wiederhergestellt). Ticket abgeschlossen. Folgewunsch Terrain auf den 2D-Karten → 0084.

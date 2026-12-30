@@ -33,3 +33,7 @@ Das bestehende Interaktionsmodell bleibt.
 
 - 2026-12-18 Erster Schritt: `TerrainCardMarker` - Gefälle-Pfeile (ein Winkel pro Stufe, vom höchsten
   zum tiefsten Ausgang) auf den Karten, rot bei Bergauf. Offen: eigentliche Terrain-Draufsicht.
+- 2026-12-30 Wunsch nach Abschluss von 0090: Das Terrain, so wie es gestaltet ist, soll schemenhaft auch auf den
+  2D-Karten erkennbar sein. Dazu gehören jetzt auch die Features aus 0090 (Bäume/Felsen als Symbole, Flüsse mit
+  Flussbett), die schon pro Block im Schnappschuss liegen (`TerrainBlockData.FeatureSnapshot`) und mit der Karte
+  wandern müssen. Vor der Umsetzung Ansatz abstimmen (z.B. Draufsicht-Textur pro Block vs. flaches Mesh).

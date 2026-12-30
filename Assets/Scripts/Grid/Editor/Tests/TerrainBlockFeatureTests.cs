@@ -569,14 +569,21 @@ namespace MarbleOrchestra.Grid.Editor.Tests
                 Assert.AreEqual(1, sways.Length, "sway on the tree");
 
                 TerrainNoteSway tree = sways[0];
+                Quaternion restRotation = tree.transform.localRotation;
+                Vector3 restScale = tree.transform.localScale;
                 tree.React(tree.transform.position + new Vector3(10f, 0f, 0f));
                 Assert.IsFalse(tree.IsSwaying, "a note far away: nothing");
                 tree.React(tree.transform.position + new Vector3(0.5f, 0f, 0f));
                 Assert.IsTrue(tree.IsSwaying);
-                tree.Step(0.1f);
-                Assert.AreNotEqual(0f, tree.CurrentAngle);
+                tree.Step(0.05f);
+                Assert.Greater(Mathf.Abs(tree.CurrentAngle), 5f, "a clear swing right after the note");
+                Assert.Greater(tree.CurrentFlash, 0f, "the plant flashes");
+                Assert.AreNotEqual(restScale, tree.transform.localScale, "and hops");
                 tree.Step(5f);
                 Assert.IsFalse(tree.IsSwaying, "settles again");
+                Assert.AreEqual(0f, tree.CurrentFlash);
+                Assert.AreEqual(restScale, tree.transform.localScale, "scale restored");
+                Assert.AreEqual(0f, Quaternion.Angle(restRotation, tree.transform.localRotation), 1e-3f, "rotation restored");
 
                 TerrainWaterFlow water = root.GetComponentInChildren<TerrainWaterFlow>();
                 float before = water.Offset;

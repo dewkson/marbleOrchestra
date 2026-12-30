@@ -13,5 +13,8 @@ MonoBehaviour:
   m_Name: Wippen bei Musik
   m_EditorClassIdentifier: Assembly-CSharp::MarbleOrchestra.Grid.TerrainNoteSwayEffect
   radius: 1.8
-  angle: 7
-  duration: 0.9
+  angle: 16
+  duration: 1.1
+  squash: 0.18
+  flashColor: {r: 1, g: 0.92, b: 0.45, a: 1}
+  flashStrength: 0.65
