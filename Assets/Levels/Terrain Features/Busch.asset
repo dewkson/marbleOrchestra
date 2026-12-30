@@ -26,3 +26,14 @@ MonoBehaviour:
     alignToSurface: 0.5
     surfaceOffset: -0.01
     avoidTrackCorridor: 1
+  pathWidth: 0.35
+  pathDepth: 0.1
+  bankWidth: 0.18
+  bankDrop: 0.04
+  waterColor: {r: 0.22, g: 0.48, b: 0.78, a: 1}
+  waterMaterial: {fileID: 0}
+  showBed: 1
+  bedColor: {r: 0.42, g: 0.36, b: 0.26, a: 1}
+  bedMaterial: {fileID: 0}
+  effects:
+  - {fileID: 11400000, guid: 8b708bc1c47ad7b48bce08c2f27ecfde, type: 2}

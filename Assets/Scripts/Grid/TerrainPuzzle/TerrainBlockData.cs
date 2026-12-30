@@ -89,6 +89,7 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private Direction originalExitSide;  // side it left through - None at Goal / off the path
         [SerializeField] private int dropSteps;               // generated drop in TerrainGenerationSettings.heightStep units (0 = flat)
         [SerializeField] private TerrainFeatureFlags featureFlags;
+        [SerializeField] private TerrainBlockFeatures featureSnapshot = new TerrainBlockFeatures();
 
         public int BlockId => blockId;
         public Vector2Int OriginalCell => originalCell;
@@ -106,6 +107,12 @@ namespace MarbleOrchestra.Grid
         public int DropSteps => dropSteps;
         public TerrainFeatureFlags FeatureFlags => featureFlags;
         public bool HasTrack => connections != Direction.None;
+
+        /// The trees, rocks and river pieces this block carries (ticket 0090,
+        /// Phase 4) - copied from the authored terrain's feature layer when it
+        /// was cut, drawn wherever the block lies. Empty for blocks cut before
+        /// Phase 4 or from the old random generator.
+        public TerrainBlockFeatures FeatureSnapshot => featureSnapshot ?? (featureSnapshot = new TerrainBlockFeatures());
 
         public TerrainBlockData(int blockId, Vector2Int originalCell, TerrainBlockKind kind, PipeDefinition pipe,
             Direction connections, PipeRole role, bool locked, int resolution)
@@ -191,6 +198,8 @@ namespace MarbleOrchestra.Grid
             featureFlags = TerrainFeatureFlags.None;
             foreach (TerrainFeature feature in sampleFeatures) featureFlags |= feature.ToFlag();
         }
+
+        internal void SetFeatureSnapshot(TerrainBlockFeatures snapshot) => featureSnapshot = snapshot;
 
         internal void SetTrack(float[] sideHeights, bool onPath, Direction entrySide, Direction exitSide, int drop)
         {

@@ -149,8 +149,19 @@ namespace MarbleOrchestra.Grid.Editor
             foreach (TerrainSeam seam in original.Seams) text.AppendLine($"• Naht im ORIGINAL: {seam}");
             if (current.Seams.Count > 0) text.AppendLine($"Die Anordnung hat {current.Seams.Count} sichtbare Naht/Nähte.");
 
+            // Terrain features (ticket 0090, Phase 5): the stored snapshot, then the arrangement.
+            TerrainFeatureReport cut = TerrainFeatureValidator.ValidateCut(puzzle, level.Width, level.Height);
+            TerrainFeatureReport arranged = TerrainFeatureValidator.ValidateArrangement(puzzle, current, level.Width);
+            if (cut.InstanceCount + cut.PieceCount > 0)
+            {
+                text.AppendLine($"Features: {cut.InstanceCount} lokal, {cut.RiverCount} Fluss/Flüsse in {cut.PieceCount} Abschnitten – gespeicherte Daten {(cut.IsValid ? "stimmig" : $"mit {cut.Issues.Count} Fehler(n)")}.");
+                for (int i = 0; i < cut.Issues.Count && i < 8; i++) text.AppendLine($"• Daten: {cut.Issues[i].Message}");
+                if (arranged.IsValid) text.AppendLine(arranged.Displaced > 0 ? $"    Anordnung: alle Flüsse durchgehend, {arranged.Displaced} Feature(s) nicht auf ihrem Originalfeld." : "    Anordnung: alle Features an ihrem Platz, alle Flüsse durchgehend.");
+                for (int i = 0; i < arranged.Issues.Count && i < 8; i++) text.AppendLine($"• Anordnung: {arranged.Issues[i].Message}");
+            }
+
             report = text.ToString().TrimEnd();
-            reportType = originalOk ? MessageType.Info : MessageType.Error;
+            reportType = originalOk && cut.IsValid ? MessageType.Info : MessageType.Error;
         }
 
         private void FindAlternatives(LevelData level)
@@ -200,6 +211,12 @@ namespace MarbleOrchestra.Grid.Editor
             TerrainBlockMeshBuilder.BuildArrangement(level.TerrainPuzzle, evaluation, level.Width, PreviewCellSize, root.transform);
             foreach (Transform child in root.transform) child.gameObject.hideFlags = HideFlags.DontSave;
 
+            // The features the blocks carry, on the cell each block lies on
+            // (ticket 0090, Phase 4) - cell corners at whole multiples here.
+            PlacedFeatureSurface features = new PlacedFeatureSurface(level.TerrainPuzzle, evaluation, level.Width, PreviewCellSize, 0.5f);
+            TerrainFeatureRenderer featureRenderer = TerrainFeatureRenderer.Create(root.transform, HideFlags.DontSave);
+            featureRenderer.RebuildPlaced(features);
+
             SceneView sceneView = SceneView.lastActiveSceneView;
             if (sceneView != null)
             {
@@ -208,7 +225,9 @@ namespace MarbleOrchestra.Grid.Editor
                 sceneView.Frame(bounds, false);
             }
 
-            report = $"3D-Vorschau ({label}) in der Scene-Ansicht bei {PreviewOffset} – {evaluation.Seams.Count} Naht/Nähte. Wird nicht gespeichert.";
+            string featureText = featureRenderer.ViewCount + featureRenderer.PieceViewCount > 0
+                ? $", {featureRenderer.ViewCount} Feature(s) und {featureRenderer.PieceViewCount} Flussabschnitt(e)" : "";
+            report = $"3D-Vorschau ({label}) in der Scene-Ansicht bei {PreviewOffset} – {evaluation.Seams.Count} Naht/Nähte{featureText}. Wird nicht gespeichert.";
             reportType = MessageType.Info;
         }
 
@@ -217,6 +236,13 @@ namespace MarbleOrchestra.Grid.Editor
             GameObject existing;
             while ((existing = GameObject.Find(PreviewRootName)) != null)
             {
+                // Features first: their meshes and materials are shared or
+                // freed by their renderer - not the blocks' own to destroy.
+                foreach (TerrainFeatureRenderer features in existing.GetComponentsInChildren<TerrainFeatureRenderer>())
+                {
+                    features.Clear(); // frees its generated meshes (OnDestroy doesn't run in edit mode)
+                    Object.DestroyImmediate(features.gameObject);
+                }
                 foreach (MeshRenderer renderer in existing.GetComponentsInChildren<MeshRenderer>())
                 {
                     if (renderer.sharedMaterial != null)

@@ -72,7 +72,12 @@ namespace MarbleOrchestra.Grid
             string hint = null;
             if (!playable) hint = FirstTrackProblem(evaluation, area) ?? "Keine funktionierende Strecke von Start bis Ziel.";
             else if (!music) hint = musicDifference;
-            else if (!perfect) hint = evaluation.IsOriginalPlacement(area) ? "Die Landschaft hat noch Nähte." : "Die Landschaft ist noch nicht die Original-Landschaft.";
+            else if (!perfect)
+            {
+                if (evaluation.IsOriginalPlacement(area)) hint = "Die Landschaft hat noch Nähte.";
+                else hint = TerrainFeatureValidator.FirstArrangementProblem(reference.Data, evaluation, reference.Context.Width, area) // a broken river (ticket 0090, Phase 5)
+                    ?? "Die Landschaft ist noch nicht die Original-Landschaft.";
+            }
             return new PuzzleRating(playable, music, perfect, hint);
         }
 

@@ -11,7 +11,8 @@ namespace MarbleOrchestra.Grid
         NoTerrain,
         TooSteep,
         OnTrack,
-        TooClose
+        TooClose,
+        InWater
     }
 
     /// <summary>The paint brush's settings (ticket 0090, Phase 2).</summary>
@@ -36,7 +37,10 @@ namespace MarbleOrchestra.Grid
     /// - not in the rail corridor (definition's avoidTrackCorridor), with
     ///   half the feature's spacing as its footprint;
     /// - not closer than minSpacing to any other feature (painting; each
-    ///   feature's own spacing counts, the larger one wins).
+    ///   feature's own spacing counts, the larger one wins);
+    /// - not in a river (Phase 3) - pass a surface view
+    ///   (TerrainAuthoringData.CreateSurfaceView) as `data`, which also
+    ///   puts features on the carved banks instead of the old ground.
     /// </summary>
     public static class TerrainFeaturePlacement
     {
@@ -52,6 +56,7 @@ namespace MarbleOrchestra.Grid
             TerrainFeaturePlacementRules rules = definition != null ? definition.Placement : new TerrainFeaturePlacementRules();
             if (Vector3.Angle(Vector3.up, data.SampleNormal(position)) > rules.maxSlopeDegrees + 0.01f) return TerrainFeatureSpot.TooSteep;
             if (rules.avoidTrackCorridor && corridor != null && corridor.Touches(position, 0.5f * rules.minSpacing)) return TerrainFeatureSpot.OnTrack;
+            if (data.SampleWater(position) > TerrainRiverGeometry.WetThreshold) return TerrainFeatureSpot.InWater; // only a surface view (CreateSurfaceView) knows rivers
 
             if (index != null && rules.minSpacing > 0f)
             {
@@ -85,6 +90,7 @@ namespace MarbleOrchestra.Grid
                 case TerrainFeatureSpot.TooSteep: return "Hang zu steil";
                 case TerrainFeatureSpot.OnTrack: return "auf der Schiene";
                 case TerrainFeatureSpot.TooClose: return "zu nah an einem anderen Feature";
+                case TerrainFeatureSpot.InWater: return "im Wasser";
                 default: return "ok";
             }
         }

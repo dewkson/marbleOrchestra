@@ -109,19 +109,8 @@ namespace MarbleOrchestra.Grid
         /// Terrain height (spawner-local Y) at a spawner-local X/Z point -
         /// bilinear between the four surrounding samples, clamped to the
         /// terrain's border. Exact at the samples themselves.
-        public float SampleHeight(Vector2 position)
-        {
-            if (!HasTerrain) return 0f;
-            float fx = Mathf.Clamp((position.x / cellSize + 0.5f) * stepsPerCell, 0f, SamplesX - 1);
-            float fy = Mathf.Clamp((position.y / cellSize + 0.5f) * stepsPerCell, 0f, SamplesY - 1);
-            int x0 = Mathf.Min((int)fx, SamplesX - 2);
-            int y0 = Mathf.Min((int)fy, SamplesY - 2);
-            float tx = fx - x0;
-            float ty = fy - y0;
-            float bottom = Mathf.Lerp(GetHeight(x0, y0), GetHeight(x0 + 1, y0), tx);
-            float top = Mathf.Lerp(GetHeight(x0, y0 + 1), GetHeight(x0 + 1, y0 + 1), tx);
-            return Mathf.Lerp(bottom, top, ty);
-        }
+        public float SampleHeight(Vector2 position) =>
+            HasTerrain ? TerrainLattice.Sample(heights, SamplesX, SamplesY, stepsPerCell, cellSize, position) : 0f;
 
         /// Surface normal (spawner-local) at a spawner-local X/Z point, from
         /// the height differences one sample spacing around it.
@@ -132,6 +121,60 @@ namespace MarbleOrchestra.Grid
             float dx = SampleHeight(position + new Vector2(d, 0f)) - SampleHeight(position - new Vector2(d, 0f));
             float dy = SampleHeight(position + new Vector2(0f, d)) - SampleHeight(position - new Vector2(0f, d));
             return new Vector3(-dx, 2f * d, -dy).normalized;
+        }
+
+        // --- Surface view (ticket 0090, Phase 3) ------------------------------
+        //
+        // The terrain as it is SHOWN: the heightmap with the beds of all
+        // path features (rivers) carved in (TerrainRiverGeometry.Carve) -
+        // computed, never stored, so a river stays editable and the
+        // heightmap stays what was sculpted. A view is a temporary copy of
+        // this asset (never saved) whose Heights are that surface, so every
+        // consumer of an authored terrain (preview, grid cut, later the
+        // block cut) works on it unchanged. Edits always go to the asset
+        // itself, never to a view.
+
+        [System.NonSerialized] private float[] baseHeights; // view only: the uncarved heightmap
+        [System.NonSerialized] private float[] waterMask;   // view only: 1 where a sample lies under water
+
+        public bool IsSurfaceView => baseHeights != null;
+
+        /// The heightmap without river beds (= Heights for the asset itself).
+        public float[] BaseHeights => baseHeights ?? heights;
+
+        /// Uncarved terrain height - what water levels are measured against.
+        public float SampleBaseHeight(Vector2 position) =>
+            HasTerrain ? TerrainLattice.Sample(BaseHeights, SamplesX, SamplesY, stepsPerCell, cellSize, position) : 0f;
+
+        /// How much of `position` lies under water (0..1, bilinear) - 0 on
+        /// the asset itself, which has no beds.
+        public float SampleWater(Vector2 position) =>
+            HasTerrain && waterMask != null ? TerrainLattice.Sample(waterMask, SamplesX, SamplesY, stepsPerCell, cellSize, position) : 0f;
+
+        public float WaterAt(int k) => waterMask != null && k >= 0 && k < waterMask.Length ? waterMask[k] : 0f;
+
+        /// A temporary copy (HideAndDontSave - destroy it when done) whose
+        /// Heights are the shown surface. `corridor` = the track's rail
+        /// corridor, which beds never touch (null = none known).
+        public TerrainAuthoringData CreateSurfaceView(TerrainFeatureCorridor corridor)
+        {
+            TerrainAuthoringData view = CreateInstance<TerrainAuthoringData>();
+            view.hideFlags = HideFlags.HideAndDontSave;
+            view.name = name + " (Oberfläche)";
+            view.settings = Settings;
+            view.features = Features;
+            view.cellsX = cellsX;
+            view.cellsY = cellsY;
+            view.stepsPerCell = stepsPerCell;
+            view.cellSize = cellSize;
+            view.trackFingerprint = trackFingerprint;
+            view.baseHeights = heights ?? new float[0];
+            view.heights = (float[])view.baseHeights.Clone();
+            view.waterMask = new float[view.heights.Length];
+            if (HasTerrain)
+                TerrainRiverGeometry.Carve(view.heights, view.baseHeights, view.waterMask, SamplesX, SamplesY, stepsPerCell, cellSize,
+                    Features.Paths, corridor, Settings.minHeight);
+            return view;
         }
 
         public void Assign(int width, int height, int steps, float newCellSize, float[] newHeights, string fingerprint)

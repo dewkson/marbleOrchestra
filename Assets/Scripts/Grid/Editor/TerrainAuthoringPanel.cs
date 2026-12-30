@@ -220,6 +220,8 @@ namespace MarbleOrchestra.Grid.Editor
                         EditorGUILayout.HelpBox($"Die Blöcke passen nicht mehr zum Level – {inconsistency}", MessageType.Warning);
                     else if (matches && puzzle.AuthoredSource != data.ComputeHeightsHash())
                         EditorGUILayout.HelpBox("Das Terrain wurde seit dem Schneiden verändert. Im Spiel gelten noch die alten Blöcke – bitte neu schneiden.", MessageType.Warning);
+                    else if (matches && !puzzle.FeaturesMatch(data.Features))
+                        EditorGUILayout.HelpBox("Bäume, Felsen oder Flüsse wurden seit dem Schneiden verändert. Die Blöcke tragen noch den alten Stand – bitte neu schneiden.", MessageType.Warning);
                     else
                         EditorGUILayout.LabelField($"{puzzle.Blocks.Count} Blöcke aus diesem Terrain geschnitten – Anordnung {(IsOriginal(puzzle) ? "= Original" : "gemischt")}. Prüfen und Vorschau: Abschnitt „Terrain-Puzzle testen“ unten.", EditorStyles.wordWrappedMiniLabel);
                 }
@@ -231,7 +233,7 @@ namespace MarbleOrchestra.Grid.Editor
             using (new EditorGUI.DisabledScope(!matches || trackChanged || sculpt.IsActive))
             {
                 string label = puzzle.FromAuthoredTerrain && puzzle.Blocks.Count > 0 ? "Terrain-Blöcke neu erzeugen" : "Terrain-Blöcke erzeugen";
-                if (GUILayout.Button(new GUIContent(label, "Schneidet das Terrain in einen Block pro Feld. Jeder Block speichert seine Form, seine Feldposition, die Nummer des Strecken-Blocks und die Höhen an den vier Kanten. Die aktuelle Anordnung wird zur Lösung und das Level läuft danach als Terrain-Puzzle. Rückgängig ist möglich.")))
+                if (GUILayout.Button(new GUIContent(label, "Schneidet das Terrain in einen Block pro Feld. Jeder Block speichert seine Form, seine Feldposition, die Nummer des Strecken-Blocks und die Höhen an den vier Kanten. Bäume, Felsen und Flussabschnitte werden in ihren Block kopiert und wandern mit ihm. Die aktuelle Anordnung wird zur Lösung und das Level läuft danach als Terrain-Puzzle. Rückgängig ist möglich.")))
                     CutBlocks(level, data, context, layout);
             }
         }

@@ -45,4 +45,32 @@ Jede Phase endet mit einem Review durch den User. Das Track-System bleibt unver�
 - 2026-12-28: Phase 2 umgesetzt: Werkzeuge Einzeln/Malen/Radieren in der 3D-Vorschau (TerrainFeatureTool,
   TerrainFeaturePanel), Regeln in TerrainFeaturePlacement (Hang, Schienenkorridor, Mindestabstand, Dichte),
   TerrainFeatureSpatialIndex, TerrainFeatureCorridor, TerrainFeatureRaycast, „Regeln prüfen“ nach Modellieren/
-  Neu erzeugen, TerrainFeaturePlacementTests. Wartet auf Review 2.
+  Neu erzeugen, TerrainFeaturePlacementTests. Review 2 freigegeben.
+- 2026-12-29: Entscheidungen Phase 3: Flussbett wird berechnet (Heightmap bleibt unverändert, angezeigtes Gelände =
+  TerrainAuthoringData.CreateSurfaceView), Fluss läuft im Schienenkorridor unter der Schiene durch.
+- 2026-12-29: Phase 3 umgesetzt: TerrainPathFeature (Kontrollpunkte, Breite, Tiefe; ID aus gemeinsamem Zähler),
+  TerrainRiverGeometry (Catmull-Rom-Verlauf, fallender Wasserspiegel, Flussbett, Wasser-Mesh), TerrainPathSegmentation
+  (TerrainFeatureSegment je Feld mit Reihenfolge, Ein-/Austritt, Wasserspiegel), Werkzeug „Verlauf“, Regel „im Wasser“,
+  TerrainRiverTests. Spiel/Blöcke zeigen Flüsse erst ab Phase 4. Review 3 bestanden.
+- 2026-12-29: Wunsch aus Review 3 (für Phase 5, Erweiterungspunkte Optik): Flussbett bekommt eine eigene Farbe bzw.
+  ein eigenes Material, damit man auch ohne Wasser erkennt, wo Wasser fließt bzw. fließen kann – im Spiel und in
+  den Blöcken, nicht nur in der Editor-Vorschau (dort schon als Bettfarbe in der Textur).
+- 2026-12-29: Entscheidungen Phase 4: Blöcke tragen eine Kopie ihrer Features (Schnappschuss beim Schneiden);
+  Änderungen danach = Warnung „bitte neu schneiden“; im Spiel nur im Terrain-Puzzle (nicht bei reinem modelliertem Terrain).
+- 2026-12-29: Phase 4 umgesetzt: TerrainBlockFeatures/TerrainBlockRiverPiece (Schnappschuss je Block, Flussabschnitt mit
+  Punkten relativ zur Zellmitte und Wasserspiegel relativ zur Block-Referenz), TerrainBlockFeatureCutter, Slicer schneidet
+  aus der Oberfläche mit Flussbett und markiert TerrainFeature.River, PlacedFeatureSurface (Feature am Feld, auf dem sein
+  Block gerade liegt), TerrainFeatureRenderer.RebuildPlaced, SeamlessTerrain.TrySampleHeight, Anzeige im Spiel
+  (TrackBlockSpawner) und in der 3D-Vorschau des Terrain-Puzzles, TerrainPuzzleData.FeatureSource + Warnung im
+  Terrain-Reiter, TerrainBlockFeatureTests.
+- 2026-12-30: Review 4: Im 15-Puzzle fehlten Features auf Feldern ohne Karte (freie Plätze haben keinen Block).
+  Entscheidung: wie das Gelände – TerrainSlotFeatures in TerrainPuzzleData, sichtbar solange das Feld leer ist;
+  das Gelände freier Felder zeigt im Spiel jetzt auch das Flussbett. Test FifteenPuzzle_FreeSlotsKeepTheirFeatures_WhileEmpty.
+- 2026-12-30: Review 4 freigegeben. Entscheidungen Phase 5: Validator für Diagnose (Editor) + Hinweis bei fehlendem Stern 3
+  (Sternregeln unverändert), Flussbett als Band auf dem Gelände (eigene Farbe/Material), Effekte als Schnittstelle + 2 Beispiele.
+- 2026-12-30: Phase 5 umgesetzt: TerrainFeatureValidator (ValidateCut: Identität, Position, Reihenfolge, Kanten, Wasserspiegel,
+  Vollständigkeit; ValidateArrangement: Fluss unterbrochen/Stufe/verdeckt, verschobene Features), Ausgabe in „Prüfen“ und nach
+  dem Schneiden, Stern-3-Hinweis in PuzzleValidator; TerrainRiverBed (Bett-Band, Definition: showBed/bedColor/bedMaterial);
+  TerrainFeatureEffect + TerrainFeatureEvents (NotePlayed aus BlockTrigger.AnyFired), Beispiele TerrainWaterFlowEffect und
+  TerrainNoteSwayEffect („Beispiele anlegen“ legt sie an und hängt sie an Fluss/Kiefer/Busch). Tests in TerrainBlockFeatureTests.
+  Wartet auf Review 5.

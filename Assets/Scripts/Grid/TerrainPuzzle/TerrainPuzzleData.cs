@@ -38,6 +38,8 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private string authoredSource;     // hash of the authored terrain (TerrainAuthoringData) the blocks were cut from - empty: blocks of the old random generator (ticket 0085, Phase 5)
         [SerializeField] private float trackInclineDegrees; // the track system's slope of straight Normal blocks at cutting time - 0 for blocks of the old random generator
         [SerializeField] private float trackCellSize;
+        [SerializeField] private List<TerrainSlotFeatures> slotFeatures = new List<TerrainSlotFeatures>(); // features of cells cut without a block (15-Puzzle free slots), see TerrainSlotFeatures
+        [SerializeField] private string featureSource;      // hash of the authored terrain's feature layer the blocks' feature snapshots were cut from (ticket 0090, Phase 4) - empty: cut without features
 
         public bool Enabled => enabled;
         public void SetEnabled(bool value) => enabled = value;
@@ -67,6 +69,26 @@ namespace MarbleOrchestra.Grid
             trackCellSize = cellSize;
         }
 
+        /// After cutting: the blocks carry the features of a layer with this
+        /// hash (TerrainFeatureLayer.ComputeHash, see TerrainBlockFeatures).
+        public void SetFeatureSource(string sourceHash) => featureSource = sourceHash;
+
+        /// The features of the cells that got no block when cutting (a
+        /// 15-Puzzle's free slots) - shown on their cell while it is empty,
+        /// like the authored landscape there (see TerrainSlotFeatures).
+        public IReadOnlyList<TerrainSlotFeatures> SlotFeatures => slotFeatures ?? (slotFeatures = new List<TerrainSlotFeatures>());
+        public void SetSlotFeatures(List<TerrainSlotFeatures> slots) => slotFeatures = slots ?? new List<TerrainSlotFeatures>();
+        public string FeatureSource => featureSource;
+
+        /// The blocks' feature snapshots are what `layer` holds now - false
+        /// once trees or rivers were changed since cutting. Blocks cut before
+        /// features existed match an empty layer.
+        public bool FeaturesMatch(TerrainFeatureLayer layer)
+        {
+            if (string.IsNullOrEmpty(featureSource)) return layer == null || layer.IsEmpty;
+            return layer != null && featureSource == layer.ComputeHash();
+        }
+
         /// Generated terrain exists and matches this grid size.
         public bool HasTerrainFor(int width, int height) =>
             blocks.Count > 0 && generatedWidth == width && generatedHeight == height && placement.Count == width * height;
@@ -81,6 +103,8 @@ namespace MarbleOrchestra.Grid
         {
             minTrackHeight = newMinTrackHeight;
             authoredSource = null;
+            featureSource = null;
+            slotFeatures = new List<TerrainSlotFeatures>();
             trackInclineDegrees = 0f;
             trackCellSize = 0f;
             generatedWidth = width;
@@ -94,6 +118,8 @@ namespace MarbleOrchestra.Grid
             generatedWidth = 0;
             generatedHeight = 0;
             authoredSource = null;
+            featureSource = null;
+            SetSlotFeatures(null);
             blocks.Clear();
             placement.Clear();
         }

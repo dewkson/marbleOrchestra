@@ -104,13 +104,18 @@ namespace MarbleOrchestra.Grid
             float minTrackHeight = Mathf.Min(puzzle.Settings.minTrackHeight, result.LowestTrackLevel);
             puzzle.Assign(level.Width, level.Height, result.Blocks, result.Placement, minTrackHeight);
             puzzle.SetAuthoredSource(data.ComputeHeightsHash(), layout.Settings.NormalInclinationDegrees, layout.Settings.CellSize);
+            puzzle.SetFeatureSource(data.Features.ComputeHash());
+            puzzle.SetSlotFeatures(result.SlotFeatures);
+            TerrainFeatureReport featureCheck = TerrainFeatureValidator.ValidateCut(puzzle, level.Width, level.Height); // ticket 0090, Phase 5
 
             int onPath = 0;
             foreach (TerrainBlockData block in result.Blocks)
             {
                 if (block.OnOriginalPath) onPath++;
             }
-            report = $"{result.Blocks.Count} Terrain-Blöcke aus dem modellierten Terrain geschnitten ({result.TrackCount} Strecke(n), {onPath} Blöcke auf der Strecke).";
+            report = $"{result.Blocks.Count} Terrain-Blöcke aus dem modellierten Terrain geschnitten ({result.TrackCount} Strecke(n), {onPath} Blöcke auf der Strecke)."
+                + (result.FeatureCount + result.RiverPieceCount > 0 ? $" Die Blöcke und freien Felder tragen {result.FeatureCount} Feature(s) und {result.RiverPieceCount} Flussabschnitt(e)." : "")
+                + (featureCheck.IsValid ? "" : $" Achtung, Feature-Prüfung: {featureCheck.Issues[0].Message}" + (featureCheck.Issues.Count > 1 ? $" (und {featureCheck.Issues.Count - 1} weitere)" : ""));
             return true;
         }
 

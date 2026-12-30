@@ -23,7 +23,8 @@ namespace MarbleOrchestra.Grid.Editor
             new GUIContent("Aus", "Kein Werkzeug – die Scene-Ansicht verhält sich normal."),
             new GUIContent("Einzeln", "Klick aufs Gelände setzt ein Feature. Klick auf ein Feature wählt es aus, Ziehen verschiebt es (auch in ein anderes Feld). Ring = drehen, Würfel = Größe. Strg + Klick oder Entf löscht."),
             new GUIContent("Malen", "Mit gedrückter Maustaste über das Gelände malen – verteilt Features des gewählten Typs bis zur eingestellten Dichte. Shift + Malen radiert diesen Typ. [ und ] ändern die Pinselgröße."),
-            new GUIContent("Radieren", "Entfernt Features unter dem Pinsel – nur den gewählten Typ, außer „Alle Typen“ ist an. [ und ] ändern die Pinselgröße.")
+            new GUIContent("Radieren", "Entfernt Features unter dem Pinsel – nur den gewählten Typ, außer „Alle Typen“ ist an. [ und ] ändern die Pinselgröße."),
+            new GUIContent("Verlauf", "Flüsse zeichnen: Klicks aufs Gelände setzen Punkte von der Quelle zur Mündung. Punkt ziehen = verschieben, Shift + Klick auf die Linie = Punkt einfügen, Strg + Klick oder Entf = Punkt löschen, Esc = Fluss fertig.")
         };
 
         private readonly TerrainFeatureTool tool = new TerrainFeatureTool();
@@ -34,6 +35,8 @@ namespace MarbleOrchestra.Grid.Editor
         private TerrainFeatureCorridor corridor;
         private bool violationsChecked;
         private TerrainAuthoringPreview currentPreview;
+        private bool showSegments = true;
+        private bool pendingBedRebuild; // width/depth slider moved: rebuild the bed once it is released
 
         public void Disable() => tool.SetMode(TerrainFeatureToolMode.Off);
 
@@ -53,7 +56,7 @@ namespace MarbleOrchestra.Grid.Editor
             TerrainFeatureLayer layer = data.Features;
             TerrainFeatureSpace space = TerrainFeatureSpace.From(data);
             int outside = data.HasTerrain ? layer.CountOutside(space) : 0;
-            EditorGUILayout.LabelField($"{layer.Count} Feature(s) im Terrain-Asset" + (outside > 0 ? $" · {outside} außerhalb des Rasters (werden nicht gezeigt)" : ""), EditorStyles.miniLabel);
+            EditorGUILayout.LabelField($"{layer.Count} Feature(s), {layer.PathCount} Fluss/Flüsse im Terrain-Asset" + (outside > 0 ? $" · {outside} außerhalb des Rasters (werden nicht gezeigt)" : ""), EditorStyles.miniLabel);
 
             DrawDefinitionField();
 
@@ -95,6 +98,9 @@ namespace MarbleOrchestra.Grid.Editor
                     if (tool.Definition != null)
                         EditorGUILayout.LabelField($"Regeln von „{tool.Definition.DisplayName}“: max. Hang {tool.Definition.Placement.maxSlopeDegrees:0}°, Mindestabstand {tool.Definition.Placement.minSpacing:0.00}" + (tool.Definition.Placement.avoidTrackCorridor ? ", nicht auf der Schiene" : "") + " (in der Definition einstellbar).", EditorStyles.wordWrappedMiniLabel);
                     break;
+                case TerrainFeatureToolMode.Path:
+                    DrawPath(data);
+                    break;
                 case TerrainFeatureToolMode.Erase:
                     DrawBrushSize();
                     tool.EraseAllTypes = EditorGUILayout.Toggle(new GUIContent("Alle Typen",
@@ -113,14 +119,16 @@ namespace MarbleOrchestra.Grid.Editor
 
             DrawRulesCheck(data, layout, preview);
 
-            using (new EditorGUI.DisabledScope(layer.Count == 0))
+            using (new EditorGUI.DisabledScope(layer.Count == 0 && layer.PathCount == 0))
             {
-                if (GUILayout.Button(new GUIContent("Alle Features entfernen", "Löscht alle Features aus dem Terrain-Asset. Das Gelände bleibt unverändert. Rückgängig ist möglich."))
-                    && EditorUtility.DisplayDialog("Features entfernen", $"Alle {layer.Count} Features aus dem Terrain-Asset löschen?", "Entfernen", "Abbrechen"))
+                if (GUILayout.Button(new GUIContent("Alle Features entfernen", "Löscht alle Features und Flüsse aus dem Terrain-Asset. Die Heightmap bleibt unverändert. Rückgängig ist möglich."))
+                    && EditorUtility.DisplayDialog("Features entfernen", $"Alle {layer.Count} Features und {layer.PathCount} Flüsse aus dem Terrain-Asset löschen?", "Entfernen", "Abbrechen"))
                 {
                     Undo.RecordObject(data, "Features entfernen");
                     layer.Clear();
+                    tool.FinishPath();
                     Save(data, preview);
+                    preview.Rebuild(); // the river beds go too
                 }
             }
         }
@@ -131,7 +139,7 @@ namespace MarbleOrchestra.Grid.Editor
         public string CheckAfterTerrainChange(TerrainAuthoringData data, TrackLayout layout)
         {
             if (data == null || data.Features.Count == 0) return "";
-            TerrainFeaturePlacement.FindViolations(data.Features, data, GetCorridor(data, layout), violations);
+            FindViolations(data, layout);
             violationsChecked = true;
             tool.Invalidate();
             return violations.Count == 0
@@ -165,7 +173,7 @@ namespace MarbleOrchestra.Grid.Editor
             EditorGUILayout.BeginHorizontal();
             TerrainFeatureDefinition chosen = (TerrainFeatureDefinition)EditorGUILayout.ObjectField(new GUIContent("Feature-Typ",
                 "Welche Art Feature gesetzt, gemalt oder radiert wird (eine Feature-Definition, z. B. Kiefer). Ohne Prefab erscheint ein einfacher Platzhalter."), tool.Definition, typeof(TerrainFeatureDefinition), false);
-            if (GUILayout.Button(new GUIContent("Beispiele anlegen", $"Legt die Definitionen Kiefer, Busch und Fels (mit Platzhaltern) in „{ExampleFolder}“ an, falls sie fehlen, und wählt die Kiefer aus."), GUILayout.Width(120)))
+            if (GUILayout.Button(new GUIContent("Beispiele anlegen", $"Legt die Definitionen Kiefer, Busch, Fels (mit Platzhaltern) und Fluss sowie die Beispiel-Effekte „Wasser fließt“ und „Wippen bei Musik“ in „{ExampleFolder}“ an, falls sie fehlen, und wählt die Kiefer aus."), GUILayout.Width(120)))
                 chosen = CreateExampleDefinitions();
             using (new EditorGUI.DisabledScope(tool.Definition == null))
             {
@@ -260,8 +268,7 @@ namespace MarbleOrchestra.Grid.Editor
             {
                 if (GUILayout.Button(new GUIContent("Regeln prüfen", "Prüft alle Features gegen das aktuelle Gelände: zu steiler Hang, auf der Schiene, außerhalb des Rasters. Die Höhe passt sich ohnehin immer automatisch an – das hier findet nur Features, die nach dem Modellieren oder einer Streckenänderung an ungünstiger Stelle stehen.")))
                 {
-                    TerrainFeaturePlacement.FindViolations(data.Features, data, GetCorridor(data, layout), violations);
-                    violationsChecked = true;
+                    FindViolations(data, layout);
                 }
             }
             using (new EditorGUI.DisabledScope(!violationsChecked || violations.Count == 0))
@@ -288,6 +295,75 @@ namespace MarbleOrchestra.Grid.Editor
             List<string> parts = new List<string>();
             foreach (KeyValuePair<TerrainFeatureSpot, int> entry in counts) parts.Add($"{entry.Value}× {TerrainFeaturePlacement.Describe(entry.Key)}");
             EditorGUILayout.HelpBox($"{violations.Count} Feature(s) verletzen ihre Regeln: {string.Join(", ", parts)}.", MessageType.Warning);
+        }
+
+        /// Rules checked on the shown surface (with river beds - so "im
+        /// Wasser" is found too); a temporary view if the preview is off.
+        private void FindViolations(TerrainAuthoringData data, TrackLayout layout)
+        {
+            TerrainFeatureCorridor trackCorridor = GetCorridor(data, layout);
+            bool shown = currentPreview != null && currentPreview.ShownData == data && currentPreview.ShownSurface != null;
+            TerrainAuthoringData surface = shown ? currentPreview.ShownSurface : data.CreateSurfaceView(trackCorridor);
+            TerrainFeaturePlacement.FindViolations(data.Features, surface, trackCorridor, violations);
+            if (!shown) Object.DestroyImmediate(surface);
+            violationsChecked = true;
+        }
+
+        private void DrawPath(TerrainAuthoringData data)
+        {
+            if (pendingBedRebuild && GUIUtility.hotControl == 0)
+            {
+                pendingBedRebuild = false;
+                currentPreview?.Rebuild();
+            }
+            TerrainPathFeature path = tool.SelectedPath;
+            if (path == null)
+            {
+                EditorGUILayout.LabelField(data.Features.PathCount == 0
+                    ? "Feature-Typ „Fluss“ wählen, dann in der Scene-Ansicht von der Quelle zur Mündung klicken. Esc = fertig."
+                    : "Klick auf einen Fluss wählt ihn aus. Ein Klick ins Gelände beginnt einen neuen Fluss (Typ „Fluss“ wählen).", EditorStyles.wordWrappedMiniLabel);
+                return;
+            }
+
+            List<TerrainFeatureSegment> segments = tool.ComputeSegments(path, out TerrainPathCourse course);
+            EditorGUILayout.LabelField($"Fluss #{path.Id} · {path.PointCount} Punkte · Länge {(course != null ? course.Length : 0f):0.00} · {segments.Count} Abschnitt(e)", EditorStyles.miniBoldLabel);
+
+            EditorGUI.BeginChangeCheck();
+            float width = EditorGUILayout.Slider(new GUIContent("Breite", "Breite der Wasseroberfläche (Welteinheiten, 1 Feld = 1,2). Das Ufer kommt links und rechts dazu."), path.Width, 0.05f, 1.2f);
+            float depth = EditorGUILayout.Slider(new GUIContent("Tiefe", "Wie tief das Flussbett in der Mitte unter der Wasseroberfläche liegt (Welteinheiten). Das Gelände wird nur abgesenkt, nie angehoben – die Heightmap selbst bleibt unverändert."), path.Depth, 0f, 0.5f);
+            if (EditorGUI.EndChangeCheck())
+            {
+                Undo.RecordObject(data, "Fluss ändern");
+                path.Width = width;
+                path.Depth = depth;
+                bool dragging = GUIUtility.hotControl != 0;
+                tool.ApplyPathChange(path, rebuildTerrain: !dragging); // while dragging only the water follows
+                pendingBedRebuild |= dragging;
+            }
+
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button(new GUIContent("Richtung umkehren", "Tauscht Quelle und Mündung: Das Wasser fließt danach in die andere Richtung, der Wasserspiegel fällt dann zum anderen Ende hin ab.")))
+            {
+                Undo.RecordObject(data, "Fluss umkehren");
+                path.Reverse();
+                tool.ApplyPathChange(path, rebuildTerrain: true);
+            }
+            if (GUILayout.Button(new GUIContent("Fertig", "Beendet diesen Fluss – der nächste Klick ins Gelände beginnt einen neuen. (Esc in der Scene-Ansicht)")))
+                tool.FinishPath();
+            if (GUILayout.Button(new GUIContent("Fluss entfernen", "Löscht den ganzen Fluss samt Flussbett (Rückgängig möglich).")))
+                tool.RemovePath(path);
+            EditorGUILayout.EndHorizontal();
+
+            if (segments.Count == 0) return;
+            showSegments = EditorGUILayout.Foldout(showSegments, new GUIContent("Abschnitte je Feld",
+                "So wird der Fluss beim Schneiden auf die Blöcke verteilt: Reihenfolge ab der Quelle, Feld, Eintritts- und Austrittsseite und der Wasserspiegel dort. Die Nummern stehen auch in der Scene-Ansicht."), true);
+            if (!showSegments) return;
+            foreach (TerrainFeatureSegment segment in segments)
+            {
+                string entry = segment.entrySide == Direction.None ? "Quelle" : TerrainPathSegmentation.Describe(segment.entrySide);
+                string exit = segment.exitSide == Direction.None ? "Mündung" : TerrainPathSegmentation.Describe(segment.exitSide);
+                EditorGUILayout.LabelField($"{segment.order + 1}. Feld ({segment.originalCell.x}, {segment.originalCell.y}): {entry} → {exit} · Wasserspiegel {segment.entryLevel:0.00} → {segment.exitLevel:0.00} · Länge {segment.Length:0.00}", EditorStyles.miniLabel);
+            }
         }
 
         private void Save(TerrainAuthoringData data, TerrainAuthoringPreview preview)
@@ -318,13 +394,13 @@ namespace MarbleOrchestra.Grid.Editor
             if (!AssetDatabase.IsValidFolder(ExampleFolder))
                 AssetDatabase.CreateFolder(Path.GetDirectoryName(ExampleFolder).Replace('\\', '/'), Path.GetFileName(ExampleFolder));
 
-            TerrainFeatureDefinition Example(string file, string typeId, string label, TerrainFeaturePlaceholderShape shape, Color color, float align, float spacing)
+            TerrainFeatureDefinition Example(string file, string typeId, string label, TerrainFeaturePlaceholderShape shape, Color color, float align, float spacing, TerrainFeatureKind kind = TerrainFeatureKind.Local)
             {
                 string path = $"{ExampleFolder}/{file}.asset";
                 TerrainFeatureDefinition existing = AssetDatabase.LoadAssetAtPath<TerrainFeatureDefinition>(path);
                 if (existing != null) return existing;
                 TerrainFeatureDefinition definition = ScriptableObject.CreateInstance<TerrainFeatureDefinition>();
-                definition.Configure(typeId, label, TerrainFeatureKind.Local, shape, color);
+                definition.Configure(typeId, label, kind, shape, color);
                 definition.Placement.alignToSurface = align;
                 definition.Placement.minSpacing = spacing;
                 AssetDatabase.CreateAsset(definition, path);
@@ -332,8 +408,25 @@ namespace MarbleOrchestra.Grid.Editor
             }
 
             TerrainFeatureDefinition pine = Example("Kiefer", "pine_tree", "Kiefer", TerrainFeaturePlaceholderShape.Tree, new Color(0.18f, 0.40f, 0.20f), 0f, 0.14f);
-            Example("Busch", "bush", "Busch", TerrainFeaturePlaceholderShape.Bush, new Color(0.35f, 0.55f, 0.22f), 0.5f, 0.12f);
+            TerrainFeatureDefinition bush = Example("Busch", "bush", "Busch", TerrainFeaturePlaceholderShape.Bush, new Color(0.35f, 0.55f, 0.22f), 0.5f, 0.12f);
             Example("Fels", "rock", "Fels", TerrainFeaturePlaceholderShape.Rock, new Color(0.52f, 0.50f, 0.48f), 1f, 0.1f);
+            TerrainFeatureDefinition river = Example("Fluss", "river", "Fluss", TerrainFeaturePlaceholderShape.Tree, new Color(0.22f, 0.48f, 0.78f), 0f, 0f, TerrainFeatureKind.Path);
+
+            // Example effects (Phase 5) - also added to examples created earlier.
+            T Effect<T>(string file) where T : TerrainFeatureEffect
+            {
+                string path = $"{ExampleFolder}/{file}.asset";
+                T existing = AssetDatabase.LoadAssetAtPath<T>(path);
+                if (existing != null) return existing;
+                T effect = ScriptableObject.CreateInstance<T>();
+                AssetDatabase.CreateAsset(effect, path);
+                return effect;
+            }
+            TerrainWaterFlowEffect flow = Effect<TerrainWaterFlowEffect>("Wasser fließt");
+            TerrainNoteSwayEffect sway = Effect<TerrainNoteSwayEffect>("Wippen bei Musik");
+            if (river.AddEffect(flow)) EditorUtility.SetDirty(river);
+            if (pine.AddEffect(sway)) EditorUtility.SetDirty(pine);
+            if (bush.AddEffect(sway)) EditorUtility.SetDirty(bush);
             AssetDatabase.SaveAssets();
             return pine;
         }

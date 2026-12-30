@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MarbleOrchestra.Grid
@@ -81,6 +82,32 @@ namespace MarbleOrchestra.Grid
         [Header("Platzierung")]
         [SerializeField] private TerrainFeaturePlacementRules placement = new TerrainFeaturePlacementRules();
 
+        [Header("Verlauf (Fluss) – nur für Art „Verlauf“")]
+        [Tooltip("Breite der Wasseroberfläche eines neuen Flusses (Welteinheiten, 1 Feld = 1,2). Jeder Fluss kann sie danach einzeln ändern.")]
+        [SerializeField, Min(0.02f)] private float pathWidth = 0.35f;
+        [Tooltip("Wie tief das Flussbett in der Mitte unter der Wasseroberfläche liegt (Welteinheiten). Klein = flacher Bach, groß = tiefer Fluss.")]
+        [SerializeField, Min(0f)] private float pathDepth = 0.1f;
+        [Tooltip("Breite des Ufers links und rechts (Welteinheiten), über die das Gelände sanft zum Wasser abfällt. Klein = steile Uferkante, groß = flaches, weites Ufer.")]
+        [SerializeField, Min(0.01f)] private float bankWidth = 0.18f;
+        [Tooltip("Wie weit die Wasseroberfläche unter dem umgebenden Gelände liegt (Welteinheiten). Größer = der Fluss liegt tiefer eingeschnitten.")]
+        [SerializeField, Min(0f)] private float bankDrop = 0.04f;
+        [Tooltip("Farbe des Wassers (wenn kein Wasser-Material gesetzt ist).")]
+        [SerializeField] private Color waterColor = new Color(0.22f, 0.48f, 0.78f);
+        [Tooltip("Optionales Material für die Wasseroberfläche. Die UV-Koordinaten laufen quer (U 0–1) und entlang des Flusses (V = Strecke in Welteinheiten) – passend für fließende Wasser-Shader.")]
+        [SerializeField] private Material waterMaterial;
+
+        [Header("Flussbett – nur für Art „Verlauf“")]
+        [Tooltip("An: Im Spiel und in der Block-Vorschau markiert ein farbiges Band Flussbett und Ufer. So sieht man auch ohne Wasser, wo der Fluss fließt (unter der Schiene ausgenommen).")]
+        [SerializeField] private bool showBed = true;
+        [Tooltip("Farbe des Flussbett-Bands (wenn kein Bett-Material gesetzt ist).")]
+        [SerializeField] private Color bedColor = new Color(0.42f, 0.36f, 0.26f);
+        [Tooltip("Optionales Material für das Flussbett-Band. UV wie beim Wasser: U quer, V entlang des Flusses.")]
+        [SerializeField] private Material bedMaterial;
+
+        [Header("Effekte")]
+        [Tooltip("Effekte, die an jedes gezeichnete Objekt dieses Typs angehängt werden, z. B. fließendes Wasser oder Wippen bei Musik. Sie laufen nur im Spiel. Eigene Effekte: neue Klasse von TerrainFeatureEffect ableiten (Partikel, Licht, …).")]
+        [SerializeField] private List<TerrainFeatureEffect> effects = new List<TerrainFeatureEffect>();
+
         public string FeatureTypeId => string.IsNullOrEmpty(featureTypeId) ? name : featureTypeId;
         public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
         public TerrainFeatureKind Kind => kind;
@@ -91,6 +118,26 @@ namespace MarbleOrchestra.Grid
         public float MaxScale => Mathf.Max(0.01f, Mathf.Max(scaleRange.x, scaleRange.y));
         public bool RandomYaw => randomYaw;
         public TerrainFeaturePlacementRules Placement => placement ?? (placement = new TerrainFeaturePlacementRules());
+        public float PathWidth => Mathf.Max(0.02f, pathWidth);
+        public float PathDepth => Mathf.Max(0f, pathDepth);
+        public float BankWidth => Mathf.Max(0.01f, bankWidth);
+        public float BankDrop => Mathf.Max(0f, bankDrop);
+        public Color WaterColor => waterColor;
+        public Material WaterMaterial => waterMaterial;
+        public bool ShowBed => showBed;
+        public Color BedColor => bedColor;
+        public Material BedMaterial => bedMaterial;
+        public IReadOnlyList<TerrainFeatureEffect> Effects => effects ?? (effects = new List<TerrainFeatureEffect>());
+
+        /// Adds an effect once (editor examples).
+        public bool AddEffect(TerrainFeatureEffect effect)
+        {
+            if (effect == null) return false;
+            if (effects == null) effects = new List<TerrainFeatureEffect>();
+            if (effects.Contains(effect)) return false;
+            effects.Add(effect);
+            return true;
+        }
 
         /// Sets up a new definition (editor "create example" buttons, tests).
         public void Configure(string typeId, string label, TerrainFeatureKind featureKind, TerrainFeaturePlaceholderShape shape, Color color)

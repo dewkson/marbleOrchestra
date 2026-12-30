@@ -9,15 +9,20 @@ namespace MarbleOrchestra.Grid
     /// seam between the stored data and the scene:
     /// - AuthoredFeatureSurface: the authored landscape - the instance's own
     ///   OriginalCell on the sculpted heightmap (editor preview).
-    /// - Phase 4 adds one for the terrain puzzle: the cell the instance's
-    ///   block lies on NOW, on the game's terrain - so features travel with
-    ///   their block without their data ever changing.
+    /// - PlacedFeatureSurface (Phase 4): the terrain puzzle - the cell the
+    ///   instance's block lies on NOW, on the game's terrain - so features
+    ///   travel with their block without their data ever changing.
     /// </summary>
     public interface ITerrainFeatureSurface
     {
         /// False = don't draw this instance (outside the grid, cell has no
         /// terrain, ...).
         bool TryResolve(TerrainFeatureInstance instance, out Vector3 position, out Vector3 normal);
+
+        /// The water surface of a path feature, in the same space - null =
+        /// nothing to draw (fewer than two points, not visible here). May
+        /// fill and return `reuse`.
+        Mesh BuildPathMesh(TerrainPathFeature path, Mesh reuse);
     }
 
     /// <summary>
@@ -31,13 +36,24 @@ namespace MarbleOrchestra.Grid
     {
         private readonly TerrainAuthoringData data;
         private readonly TerrainFeatureSpace space;
+        private readonly TerrainFeatureCorridor corridor;
 
         public float CellGap;
 
-        public AuthoredFeatureSurface(TerrainAuthoringData data)
+        /// `data`: the asset or - with rivers - its surface view
+        /// (CreateSurfaceView), so features stand on the carved banks.
+        /// `corridor`: where water is not drawn (passes under the track).
+        public AuthoredFeatureSurface(TerrainAuthoringData data, TerrainFeatureCorridor corridor = null)
         {
             this.data = data;
+            this.corridor = corridor;
             space = TerrainFeatureSpace.From(data);
+        }
+
+        public Mesh BuildPathMesh(TerrainPathFeature path, Mesh reuse)
+        {
+            if (data == null || !data.HasTerrain || CellGap > 0f) return null; // no water in the pulled-apart cut view
+            return TerrainRiverGeometry.BuildWaterMesh(path, data.CellSize, data.StepsPerCell, data.SampleBaseHeight, corridor, data.Settings.minHeight, reuse);
         }
 
         public bool TryResolve(TerrainFeatureInstance instance, out Vector3 position, out Vector3 normal)

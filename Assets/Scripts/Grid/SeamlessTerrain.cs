@@ -74,6 +74,7 @@ namespace MarbleOrchestra.Grid
         private int resolution;
         private int samplesX;
         private float[] heights;
+        private float sampleCellSize;
         private HashSet<Vector2Int> terrainCells;
         private Dictionary<Vector2Int, TrackBlock> inserts = new Dictionary<Vector2Int, TrackBlock>();
         private float corridor;
@@ -126,6 +127,19 @@ namespace MarbleOrchestra.Grid
             return any;
         }
 
+        /// The final terrain height at a spawner-local X/Z position (bilinear
+        /// between the lattice samples) - what features stand on (ticket 0090,
+        /// Phase 4). False before the terrain was built.
+        public bool TrySampleHeight(Vector2 position, out float y)
+        {
+            y = 0f;
+            if (heights == null || samplesX < 2 || sampleCellSize <= 0f) return false;
+            int samplesY = heights.Length / samplesX;
+            if (samplesY < 2) return false;
+            y = TerrainLattice.Sample(heights, samplesX, samplesY, resolution, sampleCellSize, position);
+            return true;
+        }
+
         private void OnDestroy()
         {
             if (mesh != null) Destroy(mesh);
@@ -143,6 +157,7 @@ namespace MarbleOrchestra.Grid
             resolution = authored != null ? authored.StepsPerCell : Mathf.Max(2, input.Resolution);
             terrainCells = input.TerrainCells;
             float cellSize = input.CellSize;
+            sampleCellSize = cellSize;
             inserts = authored != null && input.GrooveInserts != null ? input.GrooveInserts : new Dictionary<Vector2Int, TrackBlock>();
             corridor = input.GrooveRadius + input.RailShoulderWidth;
 

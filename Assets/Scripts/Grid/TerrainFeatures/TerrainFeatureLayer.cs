@@ -27,10 +27,72 @@ namespace MarbleOrchestra.Grid
 
         [SerializeField] private int nextId = 1;
         [SerializeField] private List<TerrainFeatureInstance> instances = new List<TerrainFeatureInstance>();
+        [SerializeField] private List<TerrainPathFeature> paths = new List<TerrainPathFeature>(); // Phase 3: rivers, ... - ids from the same counter
 
         public int Count => instances.Count;
         public IReadOnlyList<TerrainFeatureInstance> Instances => instances;
         public int NextId => nextId;
+        public int PathCount => Paths.Count;
+        public IReadOnlyList<TerrainPathFeature> Paths => paths ?? (paths = new List<TerrainPathFeature>());
+
+        /// A new, still empty path feature (a river) - points are added by the caller.
+        public TerrainPathFeature AddPath(TerrainFeatureDefinition definition)
+        {
+            TerrainPathFeature path = new TerrainPathFeature(nextId++, definition);
+            if (paths == null) paths = new List<TerrainPathFeature>();
+            paths.Add(path);
+            return path;
+        }
+
+        public TerrainPathFeature FindPath(int id)
+        {
+            foreach (TerrainPathFeature path in Paths)
+            {
+                if (path.Id == id) return path;
+            }
+            return null;
+        }
+
+        public bool RemovePath(int id) => paths != null && paths.RemoveAll(p => p.Id == id) > 0;
+
+        /// Hash of all path features - changes whenever a river's shape does.
+        public uint ComputePathsHash()
+        {
+            uint hash = 2166136261;
+            foreach (TerrainPathFeature path in Paths) path.Mix(ref hash);
+            return hash;
+        }
+
+        /// A short hash of every feature (local instances and paths) - terrain
+        /// blocks cut from this layer remember it (TerrainPuzzleData.
+        /// FeatureSource), so the editor can tell when features were changed
+        /// since cutting (ticket 0090, Phase 4).
+        public string ComputeHash()
+        {
+            unchecked
+            {
+                uint hash = ComputePathsHash();
+                void Mix(int value) { for (int b = 0; b < 4; b++) { hash ^= (byte)(value >> (8 * b)); hash *= 16777619; } }
+                void MixFloat(float value) => Mix(System.BitConverter.SingleToInt32Bits(value));
+                foreach (TerrainFeatureInstance instance in Instances)
+                {
+                    Mix(instance.Id);
+                    string type = instance.FeatureTypeId ?? string.Empty;
+                    foreach (char c in type) Mix(c);
+                    Mix(instance.OriginalCell.x); Mix(instance.OriginalCell.y);
+                    MixFloat(instance.LocalPosition.x); MixFloat(instance.LocalPosition.y);
+                    MixFloat(instance.HeightOffset);
+                    Quaternion r = instance.Rotation;
+                    MixFloat(r.x); MixFloat(r.y); MixFloat(r.z); MixFloat(r.w);
+                    Vector3 s = instance.Scale;
+                    MixFloat(s.x); MixFloat(s.y); MixFloat(s.z);
+                    Mix(instance.Seed);
+                }
+                return hash.ToString("x8");
+            }
+        }
+
+        public bool IsEmpty => Count == 0 && PathCount == 0;
 
         /// Adds a feature at a spawner-local X/Z position; null if the
         /// position is outside the grid.
@@ -75,8 +137,12 @@ namespace MarbleOrchestra.Grid
         /// Removes every instance matching `match`; returns how many.
         public int RemoveAll(Predicate<TerrainFeatureInstance> match) => instances.RemoveAll(match);
 
-        /// Removes all features. Ids are still not reused afterwards.
-        public void Clear() => instances.Clear();
+        /// Removes all features, local and path. Ids are still not reused afterwards.
+        public void Clear()
+        {
+            instances.Clear();
+            paths?.Clear();
+        }
 
         /// Moves a feature to a new spawner-local X/Z position - into
         /// another cell if it crosses a border. False if the id is unknown
@@ -116,19 +182,32 @@ namespace MarbleOrchestra.Grid
         {
             int changed = 0;
             int highest = NoId;
+            if (paths == null) paths = new List<TerrainPathFeature>();
             foreach (TerrainFeatureInstance instance in instances)
             {
                 if (instance != null) highest = Mathf.Max(highest, instance.Id);
             }
+            foreach (TerrainPathFeature path in paths)
+            {
+                if (path != null) highest = Mathf.Max(highest, path.Id);
+            }
             nextId = Mathf.Max(nextId, highest + 1);
 
             instances.RemoveAll(i => i == null);
+            paths.RemoveAll(p => p == null);
             HashSet<int> seen = new HashSet<int>();
             foreach (TerrainFeatureInstance instance in instances)
             {
                 if (instance.Id > NoId && seen.Add(instance.Id)) continue;
                 instance.SetId(nextId++);
                 seen.Add(instance.Id);
+                changed++;
+            }
+            foreach (TerrainPathFeature path in paths)
+            {
+                if (path.Id > NoId && seen.Add(path.Id)) continue;
+                path.SetId(nextId++);
+                seen.Add(path.Id);
                 changed++;
             }
             return changed;
@@ -139,6 +218,7 @@ namespace MarbleOrchestra.Grid
         {
             TerrainFeatureLayer copy = new TerrainFeatureLayer { nextId = nextId };
             foreach (TerrainFeatureInstance instance in instances) copy.instances.Add(instance.Clone());
+            foreach (TerrainPathFeature path in Paths) copy.paths.Add(path.Clone());
             return copy;
         }
     }

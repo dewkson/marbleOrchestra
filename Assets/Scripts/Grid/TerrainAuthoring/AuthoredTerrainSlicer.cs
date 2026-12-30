@@ -43,6 +43,9 @@ namespace MarbleOrchestra.Grid
             public int[] Placement;
             public float LowestTrackLevel = float.PositiveInfinity;
             public int TrackCount;
+            public int FeatureCount;    // local features copied into the blocks (ticket 0090, Phase 4)
+            public int RiverPieceCount; // river pieces copied into the blocks
+            public List<TerrainSlotFeatures> SlotFeatures = new List<TerrainSlotFeatures>(); // features of cells without a block (15-Puzzle free slots)
         }
 
         public static Result Slice(TerrainAuthoringData data, TrackLayout layout, TerrainPuzzleContext context, TerrainCellPipe[] pipes)
@@ -54,19 +57,46 @@ namespace MarbleOrchestra.Grid
             if (pipes == null || pipes.Length != context.CellCount) { result.Error = "Die Karten passen nicht zur Grid-Größe."; return result; }
             if (layout.Tracks.Count == 0) { result.Error = "Keine vollständige Strecke von Start bis Ziel – die Blöcke werden aus der gelösten Strecke geschnitten."; return result; }
 
-            float radius = layout.Settings.GrooveRadius;
             int steps = data.StepsPerCell;
             // The lattice the terrain WAS generated on (data.StepsPerCell) -
             // the settings' stepsPerCell may have changed since.
             TerrainRailFrame frame = BaseTerrainGenerator.ComputeRailFrame(layout, steps, data.Settings.railShoulderWidth, data.CellSize);
 
+            // Rivers (ticket 0090, Phase 4): the blocks are cut from the
+            // surface WITH the river beds (the heightmap itself stays as
+            // authored), never under the track.
+            TerrainFeatureCorridor corridor = data.Features.PathCount > 0 ? TerrainFeatureCorridor.Build(layout, data) : null;
+            TerrainAuthoringData surface = corridor != null ? data.CreateSurfaceView(corridor) : data;
+            try
+            {
+                return Slice(data, surface, corridor, layout, context, pipes, frame, result);
+            }
+            finally
+            {
+                if (surface != data)
+                {
+                    if (Application.isPlaying) Object.Destroy(surface);
+                    else Object.DestroyImmediate(surface);
+                }
+            }
+        }
+
+        private static Result Slice(TerrainAuthoringData data, TerrainAuthoringData surface, TerrainFeatureCorridor corridor, TrackLayout layout,
+            TerrainPuzzleContext context, TerrainCellPipe[] pipes, TerrainRailFrame frame, Result result)
+        {
+            float radius = layout.Settings.GrooveRadius;
+            int steps = data.StepsPerCell;
+
             // The landscape: the authored samples themselves, in the
-            // groove-floor convention (see summary).
+            // groove-floor convention (see summary); river samples marked
+            // (TerrainFeature.River), so the edge profiles show rivers too.
             TerrainHeightfield field = new TerrainHeightfield(context.Width, context.Height, steps + 1);
             for (int k = 0; k < field.Heights.Length; k++)
             {
-                field.Heights[k] = data.Heights[k] - radius;
-                field.Features[k] = frame.Pinned[k] ? TerrainFeature.Track : TerrainFeature.Ground;
+                field.Heights[k] = surface.Heights[k] - radius;
+                field.Features[k] = frame.Pinned[k] ? TerrainFeature.Track
+                    : surface.WaterAt(k) > TerrainRiverGeometry.WetThreshold ? TerrainFeature.River
+                    : TerrainFeature.Ground;
             }
 
             // The track facts of the original solution.
@@ -116,6 +146,19 @@ namespace MarbleOrchestra.Grid
 
             result.Blocks = TerrainBlockGenerator.Slice(context, pipes, generation, out result.Placement);
             result.TrackCount = layout.Tracks.Count;
+
+            // The features travel with their blocks (ticket 0090, Phase 4).
+            TerrainBlockFeatureCutter.Attach(result.Blocks, data, surface, corridor, radius, result.SlotFeatures);
+            foreach (TerrainBlockData block in result.Blocks)
+            {
+                result.FeatureCount += block.FeatureSnapshot.Instances.Count;
+                result.RiverPieceCount += block.FeatureSnapshot.Rivers.Count;
+            }
+            foreach (TerrainSlotFeatures slot in result.SlotFeatures)
+            {
+                result.FeatureCount += slot.Features.Instances.Count;
+                result.RiverPieceCount += slot.Features.Rivers.Count;
+            }
             result.Success = true;
             return result;
         }

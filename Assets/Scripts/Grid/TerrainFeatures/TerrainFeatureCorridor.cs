@@ -28,6 +28,18 @@ namespace MarbleOrchestra.Grid
 
         public bool IsValid => blocked != null && blocked.Length == samplesX * samplesY && steps > 0 && cellSize > 0f;
 
+        /// Lattice sample k lies in the corridor.
+        public bool IsBlockedSample(int k) => IsValid && k >= 0 && k < blocked.Length && blocked[k];
+
+        /// The corridor of `layout`'s track on `data`'s lattice (the same
+        /// samples sculpting keeps fixed), or null if they don't fit together.
+        public static TerrainFeatureCorridor Build(TrackLayout layout, TerrainAuthoringData data)
+        {
+            if (data == null || !data.HasTerrain || layout == null || layout.Width != data.CellsX || layout.Height != data.CellsY) return null;
+            TerrainRailFrame frame = BaseTerrainGenerator.ComputeRailFrame(layout, data.StepsPerCell, data.Settings.railShoulderWidth, data.CellSize);
+            return new TerrainFeatureCorridor(frame.Pinned, frame.SamplesX, frame.SamplesY, data.StepsPerCell, data.CellSize);
+        }
+
         /// True if any corridor sample lies within `radius` of `position`
         /// (spawner-local X/Z) - or the corridor sample cell under it, so a
         /// tiny radius still can't sit between two corridor samples.

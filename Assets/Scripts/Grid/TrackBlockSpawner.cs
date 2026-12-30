@@ -723,13 +723,19 @@ namespace MarbleOrchestra.Grid
 
             if (terrainCells.Count == 0) return;
 
+            // Terrain puzzle with rivers (ticket 0090, Phase 4): a cell without
+            // a block (a 15-Puzzle's free slot) shows the authored landscape -
+            // with the river beds, like the blocks were cut from it.
+            bool featurePuzzle = authored != null && grid.IsTerrainPuzzle && grid.Level.TerrainPuzzle.FromAuthoredTerrain;
+            TerrainAuthoringData riverSurface = featurePuzzle && authored.Features.PathCount > 0 ? authored.CreateSurfaceView(null) : null;
+
             seamlessTerrain = SeamlessTerrain.Build(fillerRoot.transform, new SeamlessTerrain.Input
             {
                 Width = grid.Width,
                 Height = grid.Height,
                 CellSize = grid.CellSize,
                 Resolution = seamlessTerrainResolution,
-                Authored = grid.Level.TerrainAuthoring, // used instead of the base field when it matches the grid (see SeamlessTerrain.Generate)
+                Authored = riverSurface != null ? riverSurface : grid.Level.TerrainAuthoring, // used instead of the base field when it matches the grid (see SeamlessTerrain.Generate)
                 TerrainCells = terrainCells,
                 RailBlocks = railBlocks,
                 CellHeights = cellHeights,
@@ -742,6 +748,25 @@ namespace MarbleOrchestra.Grid
                 RailShoulderWidth = authored != null ? authored.Settings.railShoulderWidth : 0f,
                 AuthoredBlocks = authored != null && grid.IsTerrainPuzzle && grid.Level.TerrainPuzzle.FromAuthoredTerrain
             });
+
+            if (riverSurface != null) Destroy(riverSurface);
+            if (featurePuzzle) BuildTerrainFeatures();
+        }
+
+        /// Terrain puzzle cut from the authored terrain (ticket 0090, Phase 4):
+        /// the trees, rocks and river pieces the terrain blocks carry, each on
+        /// the cell its block lies on now, standing on the seamless terrain.
+        /// A child of the terrain, so it grows and shrinks with it (SetGrowth),
+        /// and rebuilt with it on every arrangement change.
+        private void BuildTerrainFeatures()
+        {
+            TerrainArrangementEvaluation evaluation = grid.LastTerrainEvaluation;
+            if (seamlessTerrain == null || evaluation == null) return;
+
+            SeamlessTerrain terrain = seamlessTerrain;
+            PlacedFeatureSurface surface = new PlacedFeatureSurface(grid.Level.TerrainPuzzle, evaluation, grid.Width, grid.CellSize,
+                0f, grooveRadius, p => terrain.TrySampleHeight(p, out float y) ? y : float.NaN, includeFreeSlots: true);
+            TerrainFeatureRenderer.Create(terrain.transform).RebuildPlaced(surface);
         }
 
         private Dictionary<Vector2Int, float> CollectTrackHeights()

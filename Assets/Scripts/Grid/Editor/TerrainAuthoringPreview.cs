@@ -27,6 +27,7 @@ namespace MarbleOrchestra.Grid.Editor
         private static readonly Color HighColor = new Color(0.58f, 0.48f, 0.32f);
         private static readonly Color GrooveColor = new Color(0.45f, 0.45f, 0.47f); // stone grey when the terrain has no groove material
         private static readonly Color CenterlineColor = new Color(0.15f, 0.35f, 1f);
+        private static readonly Color BedColor = new Color(0.45f, 0.40f, 0.30f); // river bed (under the water)
 
         private GameObject root;
         private Mesh mesh;
@@ -52,6 +53,8 @@ namespace MarbleOrchestra.Grid.Editor
         // Terrain features (ticket 0090), drawn from the data on the preview.
         private TerrainFeatureRenderer features;
         private bool showFeatures = true;
+        private TerrainAuthoringData shownSurface;   // heightmap + river beds - what the preview shows (destroyed in Hide)
+        private TerrainFeatureCorridor shownCorridor;
 
         public bool ShowCutLines;
         public bool ShowCellInfo;
@@ -88,6 +91,11 @@ namespace MarbleOrchestra.Grid.Editor
             shownContext = context;
             root = new GameObject(ObjectName) { hideFlags = HideFlags.DontSave };
             if (space != null) root.transform.SetParent(space, false);
+
+            // The shown surface: heightmap + river beds (ticket 0090, Phase 3).
+            shownCorridor = TerrainFeatureCorridor.Build(layout, data);
+            shownSurface = data.CreateSurfaceView(shownCorridor);
+            data = shownSurface;
 
             BuildMesh(data, layout, CutGap);
             BuildCut(data, layout);
@@ -133,6 +141,8 @@ namespace MarbleOrchestra.Grid.Editor
             if (material != null) Object.DestroyImmediate(material);
             if (railMaterial != null) Object.DestroyImmediate(railMaterial);
             if (grooveFallback != null) Object.DestroyImmediate(grooveFallback);
+            if (shownSurface != null) Object.DestroyImmediate(shownSurface);
+            shownSurface = null;
             root = null;
             features = null; // a child of root
             mesh = null;
@@ -186,6 +196,29 @@ namespace MarbleOrchestra.Grid.Editor
         /// The terrain asset shown right now (null when hidden).
         public TerrainAuthoringData ShownData => IsVisible ? shownData : null;
 
+        /// The surface shown right now - heightmap + river beds - for the
+        /// tools' height queries (never edit it; edits go to ShownData).
+        public TerrainAuthoringData ShownSurface => IsVisible ? shownSurface : null;
+        public TerrainFeatureCorridor ShownCorridor => IsVisible ? shownCorridor : null;
+
+        /// Builds everything again from the data - after a river changed
+        /// its bed (the terrain itself changes).
+        public void Rebuild()
+        {
+            if (IsVisible && shownData != null) Show(shownData, shownLayout, shownContext);
+        }
+
+        /// Redraws one river's water only - live while dragging its points.
+        public void RefreshPath(TerrainPathFeature path)
+        {
+            if (features != null) features.RefreshPath(path);
+        }
+
+        public void RemovePathView(int id)
+        {
+            if (features != null) features.RemovePath(id);
+        }
+
         private void BuildFeatures()
         {
             if (!showFeatures || shownData == null)
@@ -195,7 +228,7 @@ namespace MarbleOrchestra.Grid.Editor
                 return;
             }
             if (features == null) features = TerrainFeatureRenderer.Create(root.transform, HideFlags.DontSave);
-            features.Rebuild(shownData.Features, new AuthoredFeatureSurface(shownData) { CellGap = CutGap });
+            features.Rebuild(shownData.Features, new AuthoredFeatureSurface(shownSurface != null ? shownSurface : shownData, shownCorridor) { CellGap = CutGap });
         }
 
         /// Points the Scene view at the preview.
@@ -425,6 +458,7 @@ namespace MarbleOrchestra.Grid.Editor
             for (int k = 0; k < pixels.Length; k++)
             {
                 Color landscape = Color.Lerp(LowColor, HighColor, Mathf.InverseLerp(min, max, data.Heights[k]));
+                landscape = Color.Lerp(landscape, BedColor, data.WaterAt(k));
                 if (frame == null) { pixels[k] = landscape; continue; }
                 if (frame.Pinned[k]) { pixels[k] = RailColor; continue; }
                 float openness = BaseTerrainGenerator.Openness(frame.RailDistance[k], data.Settings);
