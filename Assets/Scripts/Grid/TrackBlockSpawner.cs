@@ -725,7 +725,10 @@ namespace MarbleOrchestra.Grid
 
             // Terrain puzzle with rivers (ticket 0090, Phase 4): a cell without
             // a block (a 15-Puzzle's free slot) shows the authored landscape -
-            // with the river beds, like the blocks were cut from it.
+            // with the river beds, like the blocks were cut from it. Only the
+            // true gaps, though (no block even in the solution, see 0084): a
+            // cell that is just empty for now gets neutral ground, or it would
+            // show the terrain of the card that belongs there.
             bool featurePuzzle = authored != null && grid.IsTerrainPuzzle && grid.Level.TerrainPuzzle.FromAuthoredTerrain;
             TerrainAuthoringData riverSurface = featurePuzzle && authored.Features.PathCount > 0 ? authored.CreateSurfaceView(null) : null;
 
@@ -746,7 +749,8 @@ namespace MarbleOrchestra.Grid
                 GrooveInserts = grooveInserts,
                 GrooveRadius = grooveRadius,
                 RailShoulderWidth = authored != null ? authored.Settings.railShoulderWidth : 0f,
-                AuthoredBlocks = authored != null && grid.IsTerrainPuzzle && grid.Level.TerrainPuzzle.FromAuthoredTerrain
+                AuthoredBlocks = authored != null && grid.IsTerrainPuzzle && grid.Level.TerrainPuzzle.FromAuthoredTerrain,
+                AuthoredGapCells = featurePuzzle ? grid.Level.TerrainPuzzle.GetCellsWithoutOriginalBlock() : null
             });
 
             if (riverSurface != null) Destroy(riverSurface);

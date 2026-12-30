@@ -791,7 +791,27 @@ MonoBehaviour:
       featureFlags: 8
       featureSnapshot:
         cellSize: 1.2
-        instances: []
+        instances:
+        - id: 196
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 0}
+          localPosition: {x: -0.2958987, y: 0.52591455}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.69847894, z: 0, w: -0.7156306}
+          scale: {x: 0.90713745, y: 0.90713745, z: 0.90713745}
+          seed: 1590892340
+          parameters: []
+        - id: 197
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 0}
+          localPosition: {x: -0.56619775, y: 0.42124823}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.5369829, z: 0, w: -0.8435931}
+          scale: {x: 0.9544495, y: 0.9544495, z: 0.9544495}
+          seed: 1664748433
+          parameters: []
         rivers: []
     - blockId: 1
       originalCell: {x: 1, y: 0}
@@ -1379,7 +1399,137 @@ MonoBehaviour:
       featureFlags: 8
       featureSnapshot:
         cellSize: 1.2
-        instances: []
+        instances:
+        - id: 176
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: 0.5066921, y: 0.28701913}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.35400146, z: 0, w: 0.93524486}
+          scale: {x: 0.89049774, y: 0.89049774, z: 0.89049774}
+          seed: 37617735
+          parameters: []
+        - id: 178
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: 0.3009233, y: 0.54745555}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.8479667, z: 0, w: -0.53004956}
+          scale: {x: 0.99177825, y: 0.99177825, z: 0.99177825}
+          seed: 191633181
+          parameters: []
+        - id: 179
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: -0.19152889, y: 0.14404058}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.88700783, z: 0, w: 0.4617544}
+          scale: {x: 1.1395613, y: 1.1395613, z: 1.1395613}
+          seed: 386212528
+          parameters: []
+        - id: 187
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: 0.15424547, y: 0.27107465}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.824099, z: 0, w: 0.56644577}
+          scale: {x: 0.96215147, y: 0.96215147, z: 0.96215147}
+          seed: 869105752
+          parameters: []
+        - id: 189
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: -0.086702675, y: 0.36441743}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.56559235, z: 0, w: -0.824685}
+          scale: {x: 0.9621589, y: 0.9621589, z: 0.9621589}
+          seed: 1157338910
+          parameters: []
+        - id: 190
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: 0.052268982, y: 0.16501999}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.06492552, z: 0, w: 0.9978901}
+          scale: {x: 1.0526912, y: 1.0526912, z: 1.0526912}
+          seed: 1083220657
+          parameters: []
+        - id: 191
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: -0.4544802, y: 0.02380073}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.7550051, z: 0, w: 0.6557189}
+          scale: {x: 1.0734516, y: 1.0734516, z: 1.0734516}
+          seed: 1277800148
+          parameters: []
+        - id: 192
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: -0.4768104, y: 0.4127668}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.60423654, z: 0, w: 0.796805}
+          scale: {x: 1.1216487, y: 1.1216487, z: 1.1216487}
+          seed: 1238284919
+          parameters: []
+        - id: 193
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: -0.28294966, y: 0.3013668}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.7699934, z: 0, w: -0.63805187}
+          scale: {x: 0.87085223, y: 0.87085223, z: 0.87085223}
+          seed: 1432864170
+          parameters: []
+        - id: 194
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: -0.43078223, y: -0.09416914}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.20170926, z: 0, w: -0.97944546}
+          scale: {x: 1.0071502, y: 1.0071502, z: 1.0071502}
+          seed: 1392300493
+          parameters: []
+        - id: 195
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: -0.2000727, y: -0.45032996}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.9383286, z: 0, w: -0.3457448}
+          scale: {x: 0.8760242, y: 0.8760242, z: 0.8760242}
+          seed: 1586879840
+          parameters: []
+        - id: 198
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: -0.34667513, y: -0.42799026}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.9707463, z: 0, w: 0.24010757}
+          scale: {x: 0.85808563, y: 0.85808563, z: 0.85808563}
+          seed: 1666777177
+          parameters: []
+        - id: 199
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 1}
+          localPosition: {x: -0.29465902, y: -0.28014666}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.7363346, z: 0, w: 0.67661756}
+          scale: {x: 0.8981352, y: 0.8981352, z: 0.8981352}
+          seed: 1761479676
+          parameters: []
         rivers: []
     - blockId: 5
       originalCell: {x: 1, y: 1}
@@ -1504,7 +1654,47 @@ MonoBehaviour:
       featureFlags: 8
       featureSnapshot:
         cellSize: 1.2
-        instances: []
+        instances:
+        - id: 180
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 1, y: 1}
+          localPosition: {x: -0.50717515, y: 0.33439004}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.15059435, z: 0, w: -0.98859566}
+          scale: {x: 0.90169483, y: 0.90169483, z: 0.90169483}
+          seed: 498953804
+          parameters: []
+        - id: 181
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 1, y: 1}
+          localPosition: {x: -0.40832597, y: 0.45879996}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.9623232, z: 0, w: 0.27190825}
+          scale: {x: 1.0776498, y: 1.0776498, z: 1.0776498}
+          seed: 420772585
+          parameters: []
+        - id: 183
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 1, y: 1}
+          localPosition: {x: 0.11381245, y: 0.50924695}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.3993074, z: 0, w: -0.9168171}
+          scale: {x: 0.92890006, y: 0.92890006, z: 0.92890006}
+          seed: 541462867
+          parameters: []
+        - id: 185
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 1, y: 1}
+          localPosition: {x: 0.14465845, y: 0.367509}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.65873694, z: 0, w: -0.75237334}
+          scale: {x: 1.0658226, y: 1.0658226, z: 1.0658226}
+          seed: 733489181
+          parameters: []
         rivers: []
     - blockId: 6
       originalCell: {x: 2, y: 1}
@@ -2006,6 +2196,56 @@ MonoBehaviour:
           scale: {x: 1.0461863, y: 1.0461863, z: 1.0461863}
           seed: -1549399263
           parameters: []
+        - id: 174
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 2}
+          localPosition: {x: -0.059965327, y: -0.42100322}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.5672764, z: 0, w: 0.82352746}
+          scale: {x: 1.0569596, y: 1.0569596, z: 1.0569596}
+          seed: -200677288
+          parameters: []
+        - id: 175
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 2}
+          localPosition: {x: 0.15334092, y: -0.5146278}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.6339864, z: 0, w: -0.77334416}
+          scale: {x: 1.0041515, y: 1.0041515, z: 1.0041515}
+          seed: 194180349
+          parameters: []
+        - id: 177
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 2}
+          localPosition: {x: 0.38560295, y: -0.48952723}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.538595, z: 0, w: 0.84256476}
+          scale: {x: 1.0419819, y: 1.0419819, z: 1.0419819}
+          seed: 48040739
+          parameters: []
+        - id: 182
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 2}
+          localPosition: {x: 0.54034734, y: -0.2818706}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.35305646, z: 0, w: -0.935602}
+          scale: {x: 1.0879261, y: 1.0879261, z: 1.0879261}
+          seed: 683820400
+          parameters: []
+        - id: 188
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 0, y: 2}
+          localPosition: {x: -0.2084596, y: -0.37431002}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.5047458, z: 0, w: -0.863268}
+          scale: {x: 0.87433094, y: 0.87433094, z: 0.87433094}
+          seed: 845712162
+          parameters: []
         rivers:
         - featureId: 173
           definition: {fileID: 11400000, guid: e4ab1ff206d36974cbc6ced7ebbe171d, type: 2}
@@ -2220,6 +2460,26 @@ MonoBehaviour:
           rotation: {x: 0, y: 0.4424315, z: 0, w: 0.8968023}
           scale: {x: 0.8597015, y: 0.8597015, z: 0.8597015}
           seed: -1779062583
+          parameters: []
+        - id: 184
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 1, y: 2}
+          localPosition: {x: -0.5885205, y: -0.41896605}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.44424635, z: 0, w: 0.89590466}
+          scale: {x: 0.9213954, y: 0.9213954, z: 0.9213954}
+          seed: 556473641
+          parameters: []
+        - id: 186
+          definition: {fileID: 11400000, guid: bc34752ba32292845b8b14f4fe16659f, type: 2}
+          featureTypeId: bush
+          originalCell: {x: 1, y: 2}
+          localPosition: {x: 0.36821973, y: -0.46892107}
+          heightOffset: 0
+          rotation: {x: 0, y: 0.46478492, z: 0, w: -0.8854236}
+          scale: {x: 1.0948639, y: 1.0948639, z: 1.0948639}
+          seed: 974730339
           parameters: []
         rivers:
         - featureId: 173
@@ -3418,5 +3678,5 @@ MonoBehaviour:
           - 4.628519
           - 4.6543674
           dry: 0000000000000000000000000000000000000000000000000000000000
-    featureSource: 51547d60
+    featureSource: bce84033
   terrainAuthoring: {fileID: 11400000, guid: dd3d9f4b7ed5b7f4a98f7d0e3a8ee4ec, type: 2}

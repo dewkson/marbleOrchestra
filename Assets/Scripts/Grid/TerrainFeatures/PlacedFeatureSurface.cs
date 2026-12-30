@@ -179,6 +179,19 @@ namespace MarbleOrchestra.Grid
                 $"RiverBed#{piece.FeatureId}.{piece.Order}");
         }
 
+        /// The bridge of one river piece of the block on cell `index`, where
+        /// the river passes under the track (TerrainRiverBridge) - null if
+        /// it doesn't. Free slots carry no track, so no bridge either.
+        public Mesh BuildBridgeMesh(TerrainBlockRiverPiece piece, int index, Mesh reuse = null)
+        {
+            if (piece == null || index < 0 || index >= reference.Length || float.IsNaN(reference[index])) return null;
+            TerrainBlockData block = BlockAt(index);
+            if (block == null) return null;
+            float scale = ScaleOf(block);
+            return TerrainRiverBridge.Build(piece, block.Connections, CellSize / scale, CellCenter(CellOf(index)), scale, reference[index] + Lift, HeightAt, reuse,
+                $"RiverBridge#{piece.FeatureId}.{piece.Order}");
+        }
+
         /// The surface height at a position in this space - NaN off every block.
         public float HeightAt(Vector2 xz)
         {

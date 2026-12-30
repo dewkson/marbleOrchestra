@@ -31,6 +31,7 @@ namespace MarbleOrchestra.Grid
         private CellContentDefinition[,] contents;
         private bool[,] blocked;
         private PipeVisual[,] blockedVisuals; // one per blocked cell, with or without a picture (see 0030/0054) - purely decorative, no collider
+        private TerrainCardImageView[,] slotTerrain; // 15-Puzzle terrain puzzle (see 0084): the terrain view of each slot, shown only while no card lies there
         private PipeVisual[,] slotVisuals; // 15-Puzzle only (see 0067): an empty slot under every buildable cell, drawn below the cards so it only shows where a cell is free - no collider
         private SpriteRenderer[,] contentIcons; // instrument icon per content cell (see 0069) - bound to the cell like the content itself, so it stays put while cards swap/slide underneath; no collider
         private GameObject[,] cellBases; // fixed anchor per cell for its base block in the cell's own color (see CreateCellBase) - bound to the cell, never moves with a card
@@ -402,6 +403,7 @@ namespace MarbleOrchestra.Grid
             blocked = new bool[Width, Height];
             blockedVisuals = new PipeVisual[Width, Height];
             slotVisuals = new PipeVisual[Width, Height];
+            slotTerrain = new TerrainCardImageView[Width, Height];
             contentIcons = new SpriteRenderer[Width, Height];
             cellBases = new GameObject[Width, Height];
             bool fifteenPuzzle = IsFifteenPuzzle;
@@ -799,6 +801,7 @@ namespace MarbleOrchestra.Grid
 
         public IReadOnlyList<PathValidationResult> Revalidate()
         {
+            UpdateSlotTerrainVisibility();
             IReadOnlyList<PathValidationResult> results = PathValidator.EvaluateAll(this);
             if (terrainContext != null) results = ApplyTerrainPuzzle(results);
             LastValidations = results;
@@ -933,6 +936,48 @@ namespace MarbleOrchestra.Grid
         }
 
         /// The fixed base anchor of this cell (see CreateCellBase).
+        /// True for a 15-Puzzle cell with an empty-slot visual (see 0067).
+        public bool HasSlotVisual(Vector2Int coord) =>
+            IsInBounds(coord) && slotVisuals != null && slotVisuals[coord.x, coord.y] != null;
+
+        /// The terrain top view of a 15-Puzzle cell (see 0084, built by
+        /// PlanningCardBlocks from the authored terrain): drawn on the
+        /// cell's empty slot, and - like in the game, where a cell without
+        /// a block shows the authored landscape - only while no card lies
+        /// there. Shown/hidden explicitly in Revalidate (after every swap
+        /// or slide) rather than left to the depth order, so the original
+        /// terrain never shows below a card. Takes ownership of `image`.
+        public void SetSlotTerrainImage(Vector2Int coord, Texture2D image)
+        {
+            if (!HasSlotVisual(coord))
+            {
+                Destroy(image);
+                return;
+            }
+
+            if (slotTerrain[coord.x, coord.y] != null) Destroy(slotTerrain[coord.x, coord.y].gameObject);
+            PipeVisual slot = slotVisuals[coord.x, coord.y];
+            slotTerrain[coord.x, coord.y] = TerrainCardImageView.Create(slot.transform, "SlotTerrain", image,
+                new Vector3(0f, 0f, -PipeVisual.OverlayLift - TerrainCardMarker.ImageLift), slot.FreeSlotSortingOrder + 1); // up with the cards' own views (the slot's face lies below the cell's base block); below every card sprite by sorting
+            UpdateSlotTerrainVisibility();
+        }
+
+        /// Free slot terrain view, if any (see SetSlotTerrainImage).
+        public SpriteRenderer GetSlotTerrainImage(Vector2Int coord) =>
+            IsInBounds(coord) && slotTerrain != null && slotTerrain[coord.x, coord.y] != null ? slotTerrain[coord.x, coord.y].Renderer : null;
+
+        private void UpdateSlotTerrainVisibility()
+        {
+            if (slotTerrain == null || pipes == null) return;
+            for (int y = 0; y < Height; y++)
+            {
+                for (int x = 0; x < Width; x++)
+                {
+                    if (slotTerrain[x, y] != null) slotTerrain[x, y].Renderer.enabled = pipes[x, y] == null;
+                }
+            }
+        }
+
         public Transform GetCellBase(Vector2Int coord)
         {
             return IsInBounds(coord) && cellBases != null && cellBases[coord.x, coord.y] != null ? cellBases[coord.x, coord.y].transform : null;

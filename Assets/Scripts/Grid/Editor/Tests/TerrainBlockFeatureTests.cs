@@ -12,7 +12,8 @@ namespace MarbleOrchestra.Grid.Editor.Tests
     /// original arrangement, changed features make the cut stale, the
     /// snapshot survives saving. Phase 5: the TerrainFeatureValidator (cut
     /// and arrangement), the Star 3 hint, the river bed band and the effect
-    /// extension points.
+    /// extension points. Ticket 0084: the terrain top view of the 2D
+    /// planning cards and free slots (TerrainCardImage).
     /// Level (5 x 3, like BaseTerrainTests):
     ///
     ///   y=2  .  .  |  .  .      (2,2) = unused card -> preview rail
@@ -585,12 +586,264 @@ namespace MarbleOrchestra.Grid.Editor.Tests
                 Assert.AreEqual(restScale, tree.transform.localScale, "scale restored");
                 Assert.AreEqual(0f, Quaternion.Angle(restRotation, tree.transform.localRotation), 1e-3f, "rotation restored");
 
+                // The river flows only with the bass: fast at the note, slower until it has faded.
                 TerrainWaterFlow water = root.GetComponentInChildren<TerrainWaterFlow>();
                 float before = water.Offset;
                 water.Step(0.5f);
+                Assert.AreEqual(before, water.Offset, "still water without music");
+
+                AudioClip bass = AudioClip.Create("Bass_Dis", 44100, 1, 44100, false); // 1 s
+                AudioClip snare = AudioClip.Create("Snare_1", 44100, 1, 44100, false);
+                created.Add(bass);
+                created.Add(snare);
+                Assert.IsFalse(water.Pulse(new TerrainNote { Clip = snare, Duration = snare.length }), "other sounds leave it still");
+                Assert.IsTrue(water.Pulse(new TerrainNote { Clip = bass, Duration = bass.length }));
+                float start = water.CurrentSpeed;
+                Assert.AreEqual(flow.pulseSpeed, start, 1e-4f, "fast at once");
+                water.Step(0.5f);
                 Assert.AreNotEqual(before, water.Offset, "the water flows");
+                Assert.Less(water.CurrentSpeed, start, "and slows down");
+                Assert.Greater(water.CurrentSpeed, 0f);
+                water.Step(0.6f);
+                Assert.AreEqual(0f, water.CurrentSpeed, "stops when the note has faded");
+                float stopped = water.Offset;
+                water.Step(1f);
+                Assert.AreEqual(stopped, water.Offset, "until the next bass note");
             }
             finally { renderer.Clear(); }
+        }
+
+        // --- Ticket 0084: terrain top view on the planning cards ------------
+
+        private Texture2D Image(Texture2D texture)
+        {
+            created.Add(texture);
+            return texture;
+        }
+
+        [Test]
+        public void CardImage_ShowsTheTerrain_AndLeavesTheGrooveVisible()
+        {
+            (TerrainPuzzleData puzzle, _, _) = RiverPuzzle();
+            Texture2D trackCard = Image(TerrainCardImage.FromBlock(BlockFrom(puzzle, new Vector2Int(2, 1))));
+            Assert.AreEqual(TerrainCardImage.Size, trackCard.width);
+            Assert.AreEqual(TerrainCardImage.Size, trackCard.height);
+
+            Color[] pixels = trackCard.GetPixels();
+            int s = TerrainCardImage.Size;
+            Assert.Less(pixels[(s / 2) * s + s / 2].a, 0.05f, "the rail corridor stays transparent - the groove shows through");
+            // Lower right corner: away from the rail and from the preview card above
+            // (2,2), whose whole block top counts as track - so do the edge samples it
+            // shares with this block.
+            Assert.AreEqual(TerrainCardImage.Opacity, pixels[6 * s + (s - 6)].a, 0.02f, "the terrain away from the rail is faint, not opaque");
+
+            int Blue(Texture2D card)
+            {
+                int count = 0;
+                foreach (Color c in card.GetPixels()) if (c.b > c.r && c.b > c.g + 0.05f) count++;
+                return count;
+            }
+            Assert.Greater(Blue(Image(TerrainCardImage.FromBlock(BlockFrom(puzzle, new Vector2Int(2, 0))))), s, "the river is blue on its card");
+            Assert.AreEqual(0, Blue(Image(TerrainCardImage.FromBlock(BlockFrom(puzzle, new Vector2Int(0, 2))))), "no water where there is none");
+        }
+
+        [Test]
+        public void CardImage_FreeSlot_LooksLikeTheBlockCutThere()
+        {
+            (TerrainPuzzleData puzzle, _, TerrainAuthoringData data) = RiverPuzzle();
+            TerrainAuthoringData surface = data.CreateSurfaceView(null);
+            created.Add(surface);
+            foreach (Vector2Int cell in new[] { new Vector2Int(0, 2), new Vector2Int(1, 0) })
+            {
+                Color[] slot = Image(TerrainCardImage.FromTerrain(surface, cell, Solver.GrooveRadius)).GetPixels();
+                Color[] card = Image(TerrainCardImage.FromBlock(BlockFrom(puzzle, cell))).GetPixels();
+                float worst = 0f;
+                for (int k = 0; k < slot.Length; k++)
+                {
+                    if (card[k].a < TerrainCardImage.Opacity - 0.01f) continue; // rail corridor: the slot has no track
+                    Color d = slot[k] - card[k];
+                    worst = Mathf.Max(worst, Mathf.Abs(d.r), Mathf.Abs(d.g), Mathf.Abs(d.b), Mathf.Abs(d.a));
+                }
+                Assert.Less(worst, 0.03f, $"cell {cell}: same heights, colors and contour lines as the block");
+            }
+        }
+
+        [Test]
+        public void CardImage_ContourLines_OnlyOnSlopes()
+        {
+            Assert.AreEqual(0f, TerrainCardImage.ContourLine(2f * TerrainCardImage.ContourInterval, 0f), "flat ground has no line, even at a line's height");
+            Assert.Greater(TerrainCardImage.ContourLine(2f * TerrainCardImage.ContourInterval, 0.01f), 0.9f, "on the line");
+            Assert.AreEqual(0f, TerrainCardImage.ContourLine(2.5f * TerrainCardImage.ContourInterval, 0.01f), "between two lines");
+
+            // A ramp along x: lines run across it, ground in between stays clean.
+            const int n = 9;
+            float[] heights = new float[n * n];
+            TerrainFeature[] features = new TerrainFeature[n * n];
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i < n; i++)
+                    heights[j * n + i] = 0.05f + 0.5f * i / (n - 1f);
+            Texture2D ramp = Image(TerrainCardImage.Build(heights, features, n, "Ramp"));
+            int darker = 0;
+            Color plain = TerrainBlockMeshBuilder.SampleColor(TerrainFeature.Ground, 0.3f);
+            for (int x = 0; x < TerrainCardImage.Size; x++)
+                if (ramp.GetPixel(x, TerrainCardImage.Size / 2).grayscale < 0.8f * plain.grayscale) darker++;
+            Assert.Greater(darker, 2, "contour lines on the ramp");
+            Assert.Less(darker, TerrainCardImage.Size / 3, "but only thin lines");
+        }
+
+        // --- Bridge where a river passes under the track ---------------------
+
+        /// A river from bottom to top through column 3 - under the track in (3, 1).
+        private (TerrainPuzzleData puzzle, TerrainPuzzleContext context, TerrainFeatureDefinition river) CrossingPuzzle()
+        {
+            TrackLayout layout = TrackLayout.Build(BuildInput(), Solver);
+            TerrainAuthoringData data = Authored(layout);
+            TerrainFeatureDefinition definition = Definition("river", TerrainFeatureKind.Path);
+            TerrainPathFeature river = data.Features.AddPath(definition);
+            river.AddPoint(new Vector2(3.65f, -0.45f));
+            river.AddPoint(new Vector2(3.6f, 1.2f));
+            river.AddPoint(new Vector2(3.55f, 2.85f));
+            (TerrainPuzzleContext context, TerrainCellPipe[] pipes) = PuzzleLevel();
+            return (Cut(data, layout, context, pipes), context, definition);
+        }
+
+        [Test]
+        public void Bridge_StandsWhereTheRiverPassesUnderTheTrack_AndTravelsWithItsBlock()
+        {
+            (TerrainPuzzleData puzzle, TerrainPuzzleContext context, _) = CrossingPuzzle();
+            TerrainBlockData crossing = BlockFrom(puzzle, new Vector2Int(3, 1));
+            Assert.AreEqual(1, crossing.FeatureSnapshot.Rivers.Count);
+            TerrainBlockRiverPiece piece = crossing.FeatureSnapshot.Rivers[0];
+            Assert.AreEqual(2, TerrainRiverBridge.Faces(piece).Count, "one wall on each side of the track");
+            foreach (TerrainRiverBridge.Face face in TerrainRiverBridge.Faces(piece, crossing.Connections, Cell))
+            {
+                Assert.AreEqual(1f, Mathf.Abs(face.Side.x), 1e-4f, "the wall runs along the track (Left-Right), not across the river");
+                Assert.GreaterOrEqual(face.Stretch, 1f);
+            }
+                        foreach (Vector2Int dryCell in new[] { new Vector2Int(3, 0), new Vector2Int(3, 2) })
+                Assert.AreEqual(0, TerrainRiverBridge.Faces(BlockFrom(puzzle, dryCell).FeatureSnapshot.Rivers[0]).Count, $"no bridge in {dryCell}");
+
+            GameObject root = new GameObject("BridgeTestRoot");
+            created.Add(root);
+            TerrainFeatureRenderer renderer = TerrainFeatureRenderer.Create(root.transform);
+            try
+            {
+                PlacedFeatureSurface original = new PlacedFeatureSurface(puzzle, TerrainCompatibilityValidator.Evaluate(puzzle, context, puzzle.GetOriginalPlacement()), W, Cell);
+                renderer.RebuildPlaced(original);
+                Assert.AreEqual(1, renderer.BridgeViewCount);
+                Mesh mesh = renderer.BridgeViews[0].GetComponent<MeshFilter>().sharedMesh;
+                Assert.AreEqual(2, mesh.subMeshCount);
+                Assert.Greater(mesh.GetTriangles(0).Length, 0, "stone walls");
+                Assert.Greater(mesh.GetTriangles(1).Length, 0, "arch openings");
+                Assert.AreEqual(3f * Cell, mesh.bounds.center.x, 0.15f, "on the crossing's cell");
+                Assert.Greater(mesh.bounds.max.y, original.HeightAt(new Vector2(3f * Cell + 0.5f, Cell)), "the parapet rises above the track ground");
+                Assert.AreEqual(2, renderer.BridgeViews[0].GetComponent<MeshRenderer>().sharedMaterials.Length);
+
+                // Swap the crossing block (3,1) with (1,1): the bridge goes with it.
+                int[] swapped = Swapped(puzzle, 1 * W + 3, 1 * W + 1);
+                renderer.RebuildPlaced(new PlacedFeatureSurface(puzzle, TerrainCompatibilityValidator.Evaluate(puzzle, context, swapped), W, Cell));
+                Assert.AreEqual(1, renderer.BridgeViewCount);
+                Assert.AreEqual(1f * Cell, renderer.BridgeViews[0].GetComponent<MeshFilter>().sharedMesh.bounds.center.x, 0.15f, "moved with its block");
+            }
+            finally { renderer.Clear(); }
+        }
+
+        [Test]
+        public void Bridge_ShowsOnTheCard_AndCanBeSwitchedOff()
+        {
+            (TerrainPuzzleData puzzle, _, TerrainFeatureDefinition river) = CrossingPuzzle();
+            TerrainBlockData crossing = BlockFrom(puzzle, new Vector2Int(3, 1));
+
+            int Parapet(Texture2D card)
+            {
+                int count = 0;
+                foreach (Color c in card.GetPixels()) if (c.a > 0.95f && c.grayscale > 0.8f) count++;
+                return count;
+            }
+            Assert.Greater(Parapet(Image(TerrainCardImage.FromBlock(crossing))), 10, "light parapet strokes on the card");
+
+            UnityEditor.SerializedObject so = new UnityEditor.SerializedObject(river);
+            so.FindProperty("showBridge").boolValue = false;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Assert.AreEqual(0, TerrainRiverBridge.Faces(crossing.FeatureSnapshot.Rivers[0]).Count);
+            Assert.AreEqual(0, Parapet(Image(TerrainCardImage.FromBlock(crossing))), "no bridge, no strokes");
+        }
+
+        [Test]
+        public void Bridge_FollowsTheTrack_AlsoInACurve()
+        {
+            Vector2 straight = TerrainRiverBridge.TrackDirection(Direction.Left | Direction.Right, new Vector2(0.2f, 0.1f), Cell);
+            Assert.AreEqual(1f, Mathf.Abs(straight.x), 1e-5f, "a straight's axis");
+            Assert.AreEqual(0f, straight.y, 1e-5f);
+            Assert.AreEqual(Vector2.zero, TerrainRiverBridge.TrackDirection(Direction.None, Vector2.zero, Cell));
+
+            // Curve Left-Up: a quarter circle around the upper left corner.
+            Vector2 corner = new Vector2(-0.5f, 0.5f) * Cell;
+            Vector2 onArc = corner + new Vector2(Mathf.Cos(-0.25f * Mathf.PI), Mathf.Sin(-0.25f * Mathf.PI)) * 0.5f * Cell;
+            Vector2 direction = TerrainRiverBridge.TrackDirection(Direction.Left | Direction.Up, onArc, Cell);
+            Assert.AreEqual(0f, Vector2.Dot(direction, onArc - corner), 1e-4f, "tangent to the arc");
+            Assert.AreEqual(1f, direction.magnitude, 1e-4f);
+        }
+
+        [Test]
+        public void FifteenPuzzle_OnlyTrueGapsShowTheirTerrain()
+        {
+            (TerrainPuzzleData puzzle, _, _) = RiverPuzzle(true);
+            System.Collections.Generic.HashSet<Vector2Int> gaps = puzzle.GetCellsWithoutOriginalBlock();
+            Assert.IsTrue(gaps.Contains(new Vector2Int(0, 0)), "no card there even in the solution");
+            Assert.IsFalse(gaps.Contains(new Vector2Int(1, 1)), "a card belongs there - its terrain stays hidden while the cell is empty");
+            Assert.IsFalse(gaps.Contains(new Vector2Int(2, 2)), "the preview card too");
+        }
+
+        // --- Landscape composer ------------------------------------------------
+
+        [Test]
+        public void Landscape_IsComposedAroundTheTrack_WithEveryFeature()
+        {
+            TrackLayout layout = TrackLayout.Build(BuildInput(), Solver);
+            TerrainAuthoringData data = Authored(layout);
+            TerrainLandscapeComposer.Recipe recipe = new TerrainLandscapeComposer.Recipe
+            {
+                Pine = Definition("pine", TerrainFeatureKind.Local),
+                Bush = Definition("bush", TerrainFeatureKind.Local),
+                Rock = Definition("rock", TerrainFeatureKind.Local),
+                River = Definition("river", TerrainFeatureKind.Path),
+                Seed = 3
+            };
+
+            TerrainLandscapeComposer.Result result = TerrainLandscapeComposer.Compose(data, layout, recipe);
+            Assert.IsTrue(result.Success, result.Error);
+            Assert.IsTrue(result.HasRiver);
+            Assert.AreEqual(1, data.Features.PathCount);
+            Assert.GreaterOrEqual(data.Features.Paths[0].Points.Count, 2);
+            Assert.Greater(result.Pines, 0, "pines");
+            Assert.Greater(result.Pines + result.Bushes + result.Rocks, 10, "a lively landscape");
+
+            // The track never changes: the rail corridor stays at rail height.
+            TerrainRailFrame frame = BaseTerrainGenerator.ComputeRailFrame(layout, data.StepsPerCell, data.Settings.railShoulderWidth, data.CellSize);
+            for (int k = 0; k < data.Heights.Length; k++)
+                if (frame.Pinned[k]) Assert.AreEqual(frame.PinValue[k], data.Heights[k], 1e-5f, $"rail sample {k}");
+
+            // Every feature stands on a valid spot of the shown surface.
+            TerrainFeatureCorridor corridor = TerrainFeatureCorridor.Build(layout, data);
+            TerrainAuthoringData surface = data.CreateSurfaceView(corridor);
+            created.Add(surface);
+            TerrainFeatureSpace space = TerrainFeatureSpace.From(data);
+            foreach (TerrainFeatureInstance instance in data.Features.Instances)
+            {
+                Vector2 position = space.ToPosition(instance.OriginalCell, instance.LocalPosition);
+                Assert.AreEqual(TerrainFeatureSpot.Ok, TerrainFeaturePlacement.Check(surface, corridor, null, instance.Definition, position),
+                    $"{instance.FeatureTypeId}#{instance.Id}");
+            }
+
+            // Same seed, same landscape; and it can be cut into blocks.
+            string heights = data.ComputeHeightsHash();
+            int count = data.Features.Instances.Count;
+            Assert.IsTrue(TerrainLandscapeComposer.Compose(data, layout, recipe).Success);
+            Assert.AreEqual(heights, data.ComputeHeightsHash(), "deterministic");
+            Assert.AreEqual(count, data.Features.Instances.Count);
+            (TerrainPuzzleContext context, TerrainCellPipe[] pipes) = PuzzleLevel();
+            Cut(data, layout, context, pipes);
         }
     }
 }

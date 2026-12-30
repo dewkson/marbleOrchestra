@@ -7,7 +7,8 @@ namespace MarbleOrchestra.Grid
     {
         Instance, // a local feature (tree, bush, rock)
         Water,    // a river's water surface
-        Bed       // a river's bed band
+        Bed,      // a river's bed band
+        Bridge    // a river's bridge where it passes under the track
     }
 
     /// <summary>

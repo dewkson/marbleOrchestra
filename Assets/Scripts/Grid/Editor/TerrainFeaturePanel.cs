@@ -387,6 +387,15 @@ namespace MarbleOrchestra.Grid.Editor
             return corridor;
         }
 
+        /// The example definitions for TerrainLandscapeComposer (created if
+        /// missing, see CreateExampleDefinitions).
+        internal static TerrainLandscapeComposer.Recipe ExampleRecipe()
+        {
+            TerrainFeatureDefinition pine = CreateExampleDefinitions();
+            TerrainFeatureDefinition Load(string file) => AssetDatabase.LoadAssetAtPath<TerrainFeatureDefinition>($"{ExampleFolder}/{file}.asset");
+            return new TerrainLandscapeComposer.Recipe { Pine = pine, Bush = Load("Busch"), Rock = Load("Fels"), River = Load("Fluss") };
+        }
+
         /// Kiefer, Busch and Fels with placeholder shapes - created once in
         /// ExampleFolder, reused afterwards. Returns the pine.
         private static TerrainFeatureDefinition CreateExampleDefinitions()

@@ -104,6 +104,14 @@ namespace MarbleOrchestra.Grid
         [Tooltip("Optionales Material für das Flussbett-Band. UV wie beim Wasser: U quer, V entlang des Flusses.")]
         [SerializeField] private Material bedMaterial;
 
+        [Header("Brücke – nur für Art „Verlauf“")]
+        [Tooltip("An: Wo der Fluss unter der Schiene hindurchgeht, steht eine kleine Steinbrücke – auf beiden Flussseiten eine Wand mit dunkler Bogenöffnung, oben als Brüstung neben der Schiene. Sie wandert mit ihrem Block. Auf der 2D-Karte erscheinen die Brüstungen als helle Striche.")]
+        [SerializeField] private bool showBridge = true;
+        [Tooltip("Farbe der Brückensteine (wenn kein Brücken-Material gesetzt ist).")]
+        [SerializeField] private Color bridgeColor = new Color(0.63f, 0.60f, 0.55f);
+        [Tooltip("Optionales Material für die Brückenwände, z. B. dasselbe Stein-Material wie die Rille.")]
+        [SerializeField] private Material bridgeMaterial;
+
         [Header("Effekte")]
         [Tooltip("Effekte, die an jedes gezeichnete Objekt dieses Typs angehängt werden, z. B. fließendes Wasser oder Wippen bei Musik. Sie laufen nur im Spiel. Eigene Effekte: neue Klasse von TerrainFeatureEffect ableiten (Partikel, Licht, …).")]
         [SerializeField] private List<TerrainFeatureEffect> effects = new List<TerrainFeatureEffect>();
@@ -127,6 +135,9 @@ namespace MarbleOrchestra.Grid
         public bool ShowBed => showBed;
         public Color BedColor => bedColor;
         public Material BedMaterial => bedMaterial;
+        public bool ShowBridge => showBridge;
+        public Color BridgeColor => bridgeColor;
+        public Material BridgeMaterial => bridgeMaterial;
         public IReadOnlyList<TerrainFeatureEffect> Effects => effects ?? (effects = new List<TerrainFeatureEffect>());
 
         /// Adds an effect once (editor examples).

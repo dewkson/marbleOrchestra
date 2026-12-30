@@ -27,7 +27,10 @@ namespace MarbleOrchestra.Grid
         private readonly Dictionary<int, GameObject> pathViews = new Dictionary<int, GameObject>();
         private readonly List<GameObject> pieceViews = new List<GameObject>(); // river pieces of placed terrain blocks (RebuildPlaced)
         private readonly List<GameObject> bedViews = new List<GameObject>();   // their bed bands (Phase 5)
+        private readonly List<GameObject> bridgeViews = new List<GameObject>(); // their bridges under the track (0084 follow-up)
         private static Material bedFallback;
+        private static Material bridgeFallback;
+        private static Material archMaterial;
         private static Material waterFallback;
         private ITerrainFeatureSurface surface;
         private HideFlags childFlags;
@@ -36,6 +39,8 @@ namespace MarbleOrchestra.Grid
         public int PathViewCount => pathViews.Count;
         public int PieceViewCount => pieceViews.Count;
         public int BedViewCount => bedViews.Count;
+        public int BridgeViewCount => bridgeViews.Count;
+        public IReadOnlyList<GameObject> BridgeViews => bridgeViews;
 
         public static TerrainFeatureRenderer Create(Transform parent, HideFlags hideFlags = HideFlags.None)
         {
@@ -71,7 +76,7 @@ namespace MarbleOrchestra.Grid
                 TerrainBlockFeatures snapshot = block.FeatureSnapshot;
                 foreach (TerrainFeatureInstance instance in snapshot.Instances) Refresh(instance);
                 foreach (TerrainBlockRiverPiece piece in snapshot.Rivers)
-                    AddPiece(piece, placed.BuildPieceMesh(piece, index), placed.BuildBedMesh(piece, index));
+                    AddPiece(piece, placed.BuildPieceMesh(piece, index), placed.BuildBedMesh(piece, index), placed.BuildBridgeMesh(piece, index));
             }
 
             // Empty free slots (15-Puzzle): their own features, like their landscape.
@@ -83,11 +88,58 @@ namespace MarbleOrchestra.Grid
             }
         }
 
-        private void AddPiece(TerrainBlockRiverPiece piece, Mesh water, Mesh bed)
+        private void AddPiece(TerrainBlockRiverPiece piece, Mesh water, Mesh bed, Mesh bridge = null)
         {
             string name = $"{piece.FeatureTypeId}#{piece.FeatureId}.{piece.Order}";
             if (water != null) pieceViews.Add(CreateWaterView(name, water, piece.Definition, piece.FeatureId));
             if (bed != null) bedViews.Add(CreateBedView(name + " Bett", bed, piece.Definition, piece.FeatureId));
+            if (bridge != null) bridgeViews.Add(CreateBridgeView(name + " Brücke", bridge, piece.Definition, piece.FeatureId));
+        }
+
+        /// Stone walls (submesh 0: the definition's bridge material, or a
+        /// plain lit one in its bridge color) and dark arch openings
+        /// (submesh 1) - see TerrainRiverBridge.
+        private GameObject CreateBridgeView(string name, Mesh mesh, TerrainFeatureDefinition definition, int id)
+        {
+            GameObject view = new GameObject(name);
+            view.transform.SetParent(transform, false);
+            view.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer renderer = view.AddComponent<MeshRenderer>();
+            Material stone = definition != null && definition.BridgeMaterial != null ? definition.BridgeMaterial : BridgeFallback();
+            renderer.sharedMaterials = new[] { stone, ArchMaterial() };
+            if (definition == null || definition.BridgeMaterial == null)
+            {
+                MaterialPropertyBlock properties = new MaterialPropertyBlock();
+                Color color = definition != null ? definition.BridgeColor : new Color(0.63f, 0.60f, 0.55f);
+                properties.SetColor("_BaseColor", color);
+                properties.SetColor("_Color", color);
+                renderer.SetPropertyBlock(properties, 0); // the stone only, not the arch
+            }
+            TerrainFeatureView info = view.AddComponent<TerrainFeatureView>();
+            info.Init(id, definition, TerrainFeaturePart.Bridge);
+            AttachEffects(info);
+            if (childFlags != HideFlags.None) SetFlags(view.transform, childFlags);
+            return view;
+        }
+
+        private static Material BridgeFallback()
+        {
+            if (bridgeFallback != null) return bridgeFallback;
+            bridgeFallback = new Material(RuntimeShaders.Lit) { hideFlags = HideFlags.DontSave, enableInstancing = true, name = "RiverBridge" };
+            if (bridgeFallback.HasProperty("_Smoothness")) bridgeFallback.SetFloat("_Smoothness", 0.15f);
+            if (bridgeFallback.HasProperty("_Metallic")) bridgeFallback.SetFloat("_Metallic", 0f);
+            return bridgeFallback;
+        }
+
+        private static Material ArchMaterial()
+        {
+            if (archMaterial != null) return archMaterial;
+            archMaterial = new Material(RuntimeShaders.Lit) { hideFlags = HideFlags.DontSave, name = "RiverBridgeArch" };
+            Color dark = new Color(0.07f, 0.08f, 0.09f);
+            if (archMaterial.HasProperty("_BaseColor")) archMaterial.SetColor("_BaseColor", dark);
+            if (archMaterial.HasProperty("_Color")) archMaterial.SetColor("_Color", dark);
+            if (archMaterial.HasProperty("_Smoothness")) archMaterial.SetFloat("_Smoothness", 0f);
+            return archMaterial;
         }
 
         private GameObject CreateBedView(string name, Mesh mesh, TerrainFeatureDefinition definition, int id)
@@ -241,6 +293,8 @@ namespace MarbleOrchestra.Grid
             pieceViews.Clear();
             foreach (GameObject view in bedViews) DestroyWaterView(view);
             bedViews.Clear();
+            foreach (GameObject view in bridgeViews) DestroyWaterView(view);
+            bridgeViews.Clear();
         }
 
         private static void DestroyWaterView(GameObject view)
@@ -259,7 +313,7 @@ namespace MarbleOrchestra.Grid
                 if (view != null && view.TryGetComponent(out MeshFilter filter) && filter.sharedMesh != null) DestroyAsset(filter.sharedMesh);
             }
             pathViews.Clear();
-            foreach (List<GameObject> list in new[] { pieceViews, bedViews })
+            foreach (List<GameObject> list in new[] { pieceViews, bedViews, bridgeViews })
             {
                 foreach (GameObject view in list)
                 {

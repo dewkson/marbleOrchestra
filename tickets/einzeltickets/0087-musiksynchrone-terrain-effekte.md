@@ -28,5 +28,7 @@ Wasser-/Fluss-Animation, die auf einen gewählten Trigger reagiert.
 - Abhängig von 0085 (echte 3D-Terrainblöcke).
 
 ## Notizen
-
-
+- 2026-12-30 Erster Baustein (aus 0090-Effekten): Der Fluss fließt nur mit dem Bass. `TerrainFeatureEvents.NoteStarted`
+  liefert pro Trigger Position, Audio-Clip und Länge (`TerrainNote`); `TerrainWaterFlowEffect` „Nur mit Musik“ +
+  Filter „Bass“ (Clip-Name): beim Ton sofort schnell, dann quadratisch langsamer bis zum Verklingen, danach Stillstand
+  bis zum nächsten Bass-Ton.

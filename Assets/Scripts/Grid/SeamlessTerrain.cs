@@ -63,6 +63,7 @@ namespace MarbleOrchestra.Grid
             public float GrooveRadius;
             public float RailShoulderWidth; // corridor = GrooveRadius + this, pinned to the block's shoulder (BaseTerrainSettings.railShoulderWidth)
             public bool AuthoredBlocks;     // terrain puzzle cut from the authored terrain (ticket 0085, Phase 5): the base comes from the PLACED blocks (Heightmap) on the authored lattice
+            public HashSet<Vector2Int> AuthoredGapCells; // AuthoredBlocks: the cells without a block that show their authored landscape (no block even in the solution); every other empty cell gets neutral ground - null = all show it
         }
 
         private const int InsertCellDetail = 3;     // fine grid of a groove-insert cell: this many steps per heightmap step
@@ -238,8 +239,15 @@ namespace MarbleOrchestra.Grid
 
         /// Cell heights interpolated between cell centers - or, on a terrain
         /// puzzle, the heightmaps of the terrain blocks around each point.
+        /// `withoutBlock`: the authored landscape for cells without a block.
+        /// Only the AuthoredGapCells show it: a cell that is just empty for
+        /// now (its card was slid away) would otherwise show the terrain of
+        /// exactly the card that belongs there - it gets neutral ground
+        /// instead, smooth between its neighbours (see 0084).
         private float[] BuildBaseField(Input input, int samplesY, float[] withoutBlock = null)
         {
+            bool[] neutral = withoutBlock != null ? new bool[samplesX * samplesY] : null;
+            bool anyNeutral = false;
             float[] cellHeight = new float[width * height];
             for (int i = 0; i < cellHeight.Length; i++) cellHeight[i] = float.NaN;
             foreach (KeyValuePair<Vector2Int, float> entry in input.CellHeights)
@@ -260,11 +268,14 @@ namespace MarbleOrchestra.Grid
                     {
                         float sum = 0f;
                         int n = 0;
+                        int touching = 0, empty = 0;
                         foreach (Vector2Int cell in TouchingCells(vx, vy))
                         {
+                            touching++;
                             if (!input.Heightmap(cell, out TerrainBlockData block, out float reference) || block == null)
                             {
                                 if (withoutBlock == null) continue;
+                                if (input.AuthoredGapCells != null && !input.AuthoredGapCells.Contains(cell)) { empty++; continue; }
                                 sum += withoutBlock[vy * samplesX + vx];
                                 n++;
                                 continue;
@@ -275,10 +286,29 @@ namespace MarbleOrchestra.Grid
                             n++;
                         }
                         if (n > 0) value = sum / n;
+                        if (neutral != null && touching > 0 && empty == touching)
+                        {
+                            neutral[vy * samplesX + vx] = true;
+                            anyNeutral = true;
+                        }
                     }
 
                     result[vy * samplesX + vx] = value;
                 }
+            }
+
+            // Neutral ground: harmonic between the fixed samples around it
+            // (the neighbours' borders), starting from the cell heights.
+            if (anyNeutral)
+            {
+                bool[] all = new bool[neutral.Length];
+                bool[] fixedSample = new bool[neutral.Length];
+                for (int k = 0; k < neutral.Length; k++)
+                {
+                    all[k] = true;
+                    fixedSample[k] = !neutral[k];
+                }
+                Relax(result, all, fixedSample, samplesY, Mathf.Min(600, 4 * resolution * 4), SorOmega);
             }
             return result;
         }

@@ -3,8 +3,9 @@ using UnityEngine;
 namespace MarbleOrchestra.Grid
 {
     /// <summary>
-    /// Minimal terrain information on a 2D planning card (first step of
-    /// 0084): one chevron per drop step, pointing downhill from the block's
+    /// Terrain information on a 2D planning card (ticket 0084): the block's
+    /// terrain top view (TerrainCardImage - height colors and contour
+    /// lines, faint, the groove left visible), and on top one chevron per drop step, pointing downhill from the block's
     /// highest opening to its lowest. A marble can't roll uphill, so this is
     /// what tells the player which way a sloped block works. Turns red
     /// while the current arrangement makes the marble roll it uphill (or
@@ -12,11 +13,13 @@ namespace MarbleOrchestra.Grid
     /// Lives on the PathPipe's GameObject, so it travels with the card,
     /// hides with its SubLevel and is lifted by PipeVisual.SetDragElevated
     /// like every other child; only its sorting order is boosted here.
-    /// Flat blocks show nothing.
+    /// Flat blocks show no chevrons.
     /// </summary>
     public class TerrainCardMarker : MonoBehaviour
     {
         private const int SortingOrder = 4;      // above the pipe arms/hub (2/3), below the role label (5)
+        private const int ImageSortingOrder = -2; // below the card frame (-1), so the frame stays crisp on top
+        public const float ImageLift = 0.005f;    // just above the card face, below the chevrons
         private const int DragSortingBoost = 100; // same as PipeVisual's default
         private const float ChevronSize = 0.2f;   // in card units (a card spans -0.5..0.5)
         private const float ChevronSpacing = 0.14f;
@@ -26,13 +29,24 @@ namespace MarbleOrchestra.Grid
         private static readonly Color ProblemColor = new Color(1f, 0.25f, 0.2f, 1f);
 
         private SpriteRenderer[] chevrons = new SpriteRenderer[0];
+        private TerrainCardImageView image;
         private bool dragElevated;
+
+        /// The terrain top view, if the card shows one.
+        public SpriteRenderer Image => image != null ? image.Renderer : null;
 
         public void Init(TerrainBlockData block)
         {
             foreach (SpriteRenderer chevron in chevrons) if (chevron != null) Destroy(chevron.gameObject);
             chevrons = new SpriteRenderer[0];
-            if (block == null || !TryGetDownhill(block, out Vector2 downhill, out int steps)) return;
+            if (image != null) Destroy(image.gameObject);
+            image = null;
+            if (block == null) return;
+
+            image = TerrainCardImageView.Create(transform, "TerrainImage", TerrainCardImage.FromBlock(block),
+                new Vector3(0f, 0f, -PipeVisual.OverlayLift - ImageLift), ImageSortingOrder + (dragElevated ? DragSortingBoost : 0)); // grid-local -Z points towards the camera
+
+            if (!TryGetDownhill(block, out Vector2 downhill, out int steps)) return;
 
             float angle = Mathf.Atan2(downhill.y, downhill.x) * Mathf.Rad2Deg;
             chevrons = new SpriteRenderer[steps];
@@ -63,7 +77,9 @@ namespace MarbleOrchestra.Grid
         {
             if (dragElevated == elevated) return;
             dragElevated = elevated;
-            foreach (SpriteRenderer chevron in chevrons) chevron.sortingOrder += elevated ? DragSortingBoost : -DragSortingBoost;
+            int boost = elevated ? DragSortingBoost : -DragSortingBoost;
+            foreach (SpriteRenderer chevron in chevrons) chevron.sortingOrder += boost;
+            if (Image != null) Image.sortingOrder += boost;
         }
 
         /// Downhill direction (card-local, grid Up = +y) from the highest to

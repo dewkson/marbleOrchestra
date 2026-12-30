@@ -77,3 +77,6 @@ Jede Phase endet mit einem Review durch den User. Das Track-System bleibt unver�
 - 2026-12-30 Nachbesserung „Wippen bei Musik“: kräftiger (16°, Ausschlag beginnt voll, sqrt-Abfall mit der
   Entfernung), Squash-and-Stretch-Hüpfer und kurzer Farbblitz (flashColor/flashStrength, Farbe wird danach
   wiederhergestellt). Ticket abgeschlossen. Folgewunsch Terrain auf den 2D-Karten → 0084.
+- 2026-12-30 Nachtrag: `TerrainLandscapeComposer` + Knopf „Landschaft gestalten“ (Terrain-Reiter) - Hügel, Berge
+  abseits der Bahn, Flusstal mit Fluss (günstigster Weg Rand zu Rand, kreuzt die Bahn knapp), Kiefernwäldchen,
+  Uferbüsche, Felsen; Schienenkorridor exakt, Undo, deterministisch pro Startwert.

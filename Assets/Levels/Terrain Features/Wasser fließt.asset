@@ -15,3 +15,6 @@ MonoBehaviour:
   speed: 0.25
   rippleScale: 1.5
   rippleStrength: 0.18
+  onlyWithMusic: 1
+  soundFilter: Bass
+  pulseSpeed: 0.9

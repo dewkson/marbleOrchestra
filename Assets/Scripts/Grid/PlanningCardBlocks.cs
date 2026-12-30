@@ -18,6 +18,12 @@ namespace MarbleOrchestra.Grid
     ///   Start/Goal hole) without any body, as a child of the card, so
     ///   dragging, swapping, 15-Puzzle slides take it along. The card's own
     ///   PipeVisual draws the frame on top - see PipeVisual.SetBlockFace.
+    /// In a terrain puzzle cut from an authored terrain, a 15-Puzzle's
+    /// true gaps - cells without a block even in the solution - also get
+    /// the terrain view of their cell while empty (see 0084 and
+    /// PathGrid.SetSlotTerrainImage); the cards carry their own (see
+    /// TerrainCardMarker). Any other cell stays a dark slot when empty: its
+    /// terrain would show which card belongs there.
     /// Both are children of grid objects that SubLevel switches and hiding
     /// the whole grid already handle.
     /// Lives next to TrackBlockSpawner, which adds it in Awake; builds in
@@ -67,7 +73,38 @@ namespace MarbleOrchestra.Grid
                 }
             }
 
+            BuildSlotTerrain();
             SetVisible(visible);
+        }
+
+        /// The authored landscape of the 15-Puzzle's true gaps, for their
+        /// empty slot - as the game shows it there (with the river beds
+        /// carved in, see TrackBlockSpawner.BuildSeamlessTerrain).
+        private void BuildSlotTerrain()
+        {
+            if (!grid.IsTerrainPuzzle || grid.Level.TerrainPuzzle == null || !grid.Level.TerrainPuzzle.FromAuthoredTerrain) return;
+            TerrainAuthoringData authored = grid.Level.TerrainAuthoring;
+            if (authored == null || !authored.Matches(grid.Width, grid.Height)) return;
+
+            HashSet<Vector2Int> gaps = grid.Level.TerrainPuzzle.GetCellsWithoutOriginalBlock();
+            TerrainAuthoringData surface = null;
+            try
+            {
+                for (int y = 0; y < grid.Height; y++)
+                {
+                    for (int x = 0; x < grid.Width; x++)
+                    {
+                        Vector2Int cell = new Vector2Int(x, y);
+                        if (!grid.HasSlotVisual(cell) || !gaps.Contains(cell)) continue;
+                        if (surface == null) surface = authored.Features.PathCount > 0 ? authored.CreateSurfaceView(null) : authored;
+                        grid.SetSlotTerrainImage(cell, TerrainCardImage.FromTerrain(surface, cell, spawner.GrooveRadius));
+                    }
+                }
+            }
+            finally
+            {
+                if (surface != null && surface != authored) Destroy(surface);
+            }
         }
 
         private void Add(TrackBlock block)

@@ -138,6 +138,11 @@ namespace MarbleOrchestra.Grid.Editor
                 string generateLabel = data.HasTerrain ? "Basis-Terrain neu erzeugen" : "Basis-Terrain erzeugen";
                 if (GUILayout.Button(new GUIContent(generateLabel, "Erzeugt das Gelände aus der aktuellen Strecke und den Einstellungen oben. Ersetzt das bisherige Terrain inklusive allem, was modelliert wurde (Rückgängig ist möglich). Die Strecke selbst bleibt unverändert.")))
                     Generate(level, data, context, layout);
+                using (new EditorGUI.DisabledScope(!data.HasTerrain || !data.Matches(level.Width, level.Height)))
+                {
+                    if (GUILayout.Button(new GUIContent("Landschaft gestalten", "Gestaltet in einem Schritt eine natürliche Landschaft zur Strecke: Hügel, Berge abseits der Bahn, ein Flusstal mit Fluss (Brücke, wo er die Bahn kreuzt), Kiefernwäldchen, Büsche am Ufer und Felsen an steilen Stellen. Nutzt die Beispiel-Definitionen Kiefer, Busch, Fels und Fluss (legt sie an, falls sie fehlen). Ersetzt Höhen und alle Features (Rückgängig ist möglich). Der Schienenkorridor bleibt exakt. Anderer „Startwert“ oben = andere Landschaft. Danach die Terrain-Blöcke neu schneiden.")))
+                        ComposeLandscape(level, data, context, layout);
+                }
             }
 
             EditorGUILayout.Space();
@@ -420,6 +425,34 @@ namespace MarbleOrchestra.Grid.Editor
             reportType = MessageType.Info;
             ShowPreview(level, data, context, layout);
             report += features.CheckAfterTerrainChange(data, layout);
+        }
+
+        private void ComposeLandscape(LevelData level, TerrainAuthoringData data, TerrainAuthoringContext context, TrackLayout layout)
+        {
+            if (!EditorUtility.DisplayDialog("Landschaft gestalten",
+                    "Höhen und alle Features (Bäume, Büsche, Felsen, Flüsse) durch eine neu gestaltete Landschaft ersetzen? Die Strecke bleibt unverändert. Rückgängig ist möglich.", "Gestalten", "Abbrechen"))
+                return;
+
+            TerrainLandscapeComposer.Recipe recipe = TerrainFeaturePanel.ExampleRecipe();
+            recipe.Seed = data.Settings.seed;
+            recipe.FallbackHeight = context.FallbackStartHeight;
+
+            Undo.RecordObject(data, "Landschaft gestalten");
+            TerrainLandscapeComposer.Result result = TerrainLandscapeComposer.Compose(data, layout, recipe);
+            if (!result.Success)
+            {
+                report = $"Landschaft nicht gestaltet: {result.Error}";
+                reportType = MessageType.Warning;
+                return;
+            }
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssetIfDirty(data);
+
+            report = $"Landschaft gestaltet: {result.Pines} Kiefern, {result.Bushes} Büsche, {result.Rocks} Felsen"
+                + (result.HasRiver ? ", ein Fluss." : ", kein Fluss (keine Definition „Fluss“).")
+                + " Bitte die Terrain-Blöcke neu schneiden, damit das Spiel sie übernimmt.";
+            reportType = MessageType.Info;
+            ShowPreview(level, data, context, layout);
         }
 
         private void ShowPreview(LevelData level, TerrainAuthoringData data, TerrainAuthoringContext context, TrackLayout layout)

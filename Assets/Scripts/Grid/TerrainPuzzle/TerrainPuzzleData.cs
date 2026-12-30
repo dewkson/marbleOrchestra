@@ -138,6 +138,19 @@ namespace MarbleOrchestra.Grid
             (placement[cellA], placement[cellB]) = (placement[cellB], placement[cellA]);
         }
 
+        /// The cells that have no block even in the reference solution - a
+        /// 15-Puzzle's true gaps (and blocked cells). Their authored terrain
+        /// belongs to no card, so showing it gives nothing away (see 0084);
+        /// any other cell without a block is only empty for now.
+        public HashSet<Vector2Int> GetCellsWithoutOriginalBlock()
+        {
+            HashSet<Vector2Int> cells = new HashSet<Vector2Int>();
+            int[] original = GetOriginalPlacement();
+            for (int i = 0; i < original.Length; i++)
+                if (original[i] == NoBlock) cells.Add(new Vector2Int(i % generatedWidth, i / generatedWidth));
+            return cells;
+        }
+
         /// The reference solution: every block on the cell it was cut from.
         public int[] GetOriginalPlacement()
         {

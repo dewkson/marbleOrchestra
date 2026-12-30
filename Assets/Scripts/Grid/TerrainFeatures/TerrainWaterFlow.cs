@@ -3,7 +3,12 @@ using UnityEngine;
 
 namespace MarbleOrchestra.Grid
 {
-    /// <summary>Runtime part of TerrainWaterFlowEffect: moves the texture offset every frame.</summary>
+    /// <summary>
+    /// Runtime part of TerrainWaterFlowEffect: moves the texture offset every
+    /// frame - steadily, or (music driven) only after a matching note: fast
+    /// at once, then slower and slower until the note has faded; the next
+    /// matching note starts it again.
+    /// </summary>
     [RequireComponent(typeof(MeshRenderer))]
     public sealed class TerrainWaterFlow : MonoBehaviour
     {
@@ -16,17 +21,57 @@ namespace MarbleOrchestra.Grid
         [SerializeField] private float speed = 0.25f;
         [SerializeField] private float scale = 1.5f;
         [SerializeField] private float strength = 0.18f;
+        [SerializeField] private bool musicDriven;
+        [SerializeField] private string soundFilter = "Bass";
+        [SerializeField] private float pulseSpeed = 0.9f;
         private MeshRenderer meshRenderer;
         private MaterialPropertyBlock properties;
         private float offset;
+        private float pulseTime;
+        private float pulseDuration; // 0 = no note ringing
 
         public float Offset => offset;
+
+        /// The flow speed right now (world units per second).
+        public float CurrentSpeed => !musicDriven ? speed
+            : pulseDuration > 0f && pulseTime < pulseDuration ? pulseSpeed * Envelope(pulseTime / pulseDuration) : 0f;
 
         public void Configure(float flowSpeed, float rippleScale, float rippleStrength)
         {
             speed = flowSpeed;
             scale = rippleScale;
             strength = rippleStrength;
+            musicDriven = false;
+        }
+
+        /// Flows only with matching notes (TerrainNote.Matches): starting at
+        /// `peakSpeed`, slowing down to a stop when the note has faded.
+        public void ConfigureMusic(float peakSpeed, string filter)
+        {
+            musicDriven = true;
+            pulseSpeed = peakSpeed;
+            soundFilter = filter;
+        }
+
+        private void OnEnable() => TerrainFeatureEvents.NoteStarted += OnNote;
+        private void OnDisable() => TerrainFeatureEvents.NoteStarted -= OnNote;
+        private void OnNote(TerrainNote note) => Pulse(note);
+
+        /// A note: if it matches, the water starts flowing again (public for
+        /// tests; called from TerrainFeatureEvents.NoteStarted).
+        public bool Pulse(TerrainNote note)
+        {
+            if (!musicDriven || !note.Matches(soundFilter)) return false;
+            pulseTime = 0f;
+            pulseDuration = Mathf.Max(0.1f, note.Duration);
+            return true;
+        }
+
+        /// 1 at the note's start, falling ever slower to 0 when it has faded.
+        private static float Envelope(float t)
+        {
+            float rest = 1f - Mathf.Clamp01(t);
+            return rest * rest;
         }
 
         private void Start()
@@ -50,7 +95,16 @@ namespace MarbleOrchestra.Grid
         }
 
         /// Advances the flow (pattern moves downstream = towards larger V).
-        public void Step(float deltaTime) => offset = Mathf.Repeat(offset - speed * scale * deltaTime, 1f);
+        public void Step(float deltaTime)
+        {
+            float current = CurrentSpeed;
+            if (musicDriven && pulseDuration > 0f)
+            {
+                pulseTime += deltaTime;
+                if (pulseTime >= pulseDuration) pulseDuration = 0f;
+            }
+            if (current > 0f) offset = Mathf.Repeat(offset - current * scale * deltaTime, 1f);
+        }
 
         private void Apply()
         {

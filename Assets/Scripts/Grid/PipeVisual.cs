@@ -52,6 +52,11 @@ namespace MarbleOrchestra.Grid
         /// above the island's top face (see GroundIsland).
         public const float SlotDepth = 0.06f;
 
+        /// Sorting order of an empty 15-Puzzle slot's face - its frame sits
+        /// one below, everything drawn on the slot (its terrain view, see
+        /// PathGrid.SetSlotTerrainImage) goes above.
+        public int FreeSlotSortingOrder => freeSlotSortingOffset;
+
         private static Sprite pixelSprite;
 
         private Transform overlay;
